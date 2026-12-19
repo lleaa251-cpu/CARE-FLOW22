@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>照護紀錄助手｜人工覆核原型</title>
+    <title>CARE FLOW｜智慧照護紀錄管理系統</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700&family=Nunito+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
@@ -14,151 +14,65 @@
       <aside class="sidebar">
         <div class="brand">
           <div class="brand-mark" aria-hidden="true">＋</div>
-          <div>
-            <p class="eyebrow">CARE FLOW</p>
-            <h1>照護紀錄助手</h1>
-          </div>
+          <div><p>CARE FLOW</p><h1>智慧照護紀錄</h1></div>
         </div>
-
         <nav aria-label="主選單">
           <button class="nav-item active" data-view="dashboard"><span>▦</span>今日總覽</button>
-          <button class="nav-item" data-view="source"><span>▤</span>原始紀錄</button>
-          <button class="nav-item" data-view="review"><span>✓</span>人工覆核 <b id="reviewBadge">4</b></button>
-          <button class="nav-item" data-view="output"><span>↗</span>輸出紀錄</button>
+          <button class="nav-item" data-view="residents"><span>♙</span>長者管理</button>
+          <button class="nav-item" data-view="record"><span>＋</span>新增照護紀錄</button>
+          <button class="nav-item" data-view="reports"><span>▤</span>照護報告</button>
+          <button class="nav-item" data-view="staff"><span>♧</span>人員與權限</button>
         </nav>
-
-        <div class="sidebar-note">
-          <span class="shield">⌑</span>
-          <p>AI 只建立草稿<br />正式紀錄須經人員確認</p>
-        </div>
-        <p class="profile">照服員　王小安<br /><span>日照中心・示範帳號</span></p>
+        <div class="side-principle"><span>⌑</span><p>一次紀錄、全程可查<br />AI 只協助整理，須由人確認</p></div>
+        <p class="demo-label">展示原型・資料僅儲存於本瀏覽器</p>
       </aside>
 
       <main>
         <header class="topbar">
-          <div>
-            <p class="eyebrow">日照中心・115 年 12 月 19 日</p>
-            <h2 id="pageTitle">今日照護紀錄</h2>
-          </div>
-          <div class="top-actions">
-            <span class="sync"><i></i> 已同步原始資料</span>
-            <button class="help-button" id="helpButton" aria-label="查看操作說明">?</button>
-          </div>
+          <div><p class="eyebrow">日照中心・115 年 12 月 19 日</p><h2 id="pageTitle">今日照護總覽</h2></div>
+          <div class="operator-box"><span class="online-dot"></span><label for="staffSwitcher">目前登入</label><select id="staffSwitcher" aria-label="切換登入人員"></select></div>
         </header>
 
         <section class="view active" id="dashboard">
-          <section class="hero-card">
-            <div>
-              <p class="hero-kicker">AI 整理完成，等待您的確認</p>
-              <h3>把重複抄寫，變成一次確認。</h3>
-              <p>系統已將紙本、活動表與系統資料整理成同一條時間軸；原始資料不會被覆寫。</p>
-            </div>
-            <button class="primary-button" data-go="review">開始覆核 <span>→</span></button>
+          <section class="welcome-card"><div><p class="kicker">TODAY AT A GLANCE</p><h3>記錄一次，讓照護資訊流動起來。</h3><p>每筆紀錄都帶有長者、時間與登錄人員；中心可即時查看，並自動彙整每日照護報告。</p></div><button class="primary-button" data-go="record">新增照護紀錄 <span>→</span></button></section>
+          <section class="metric-grid" aria-label="今日摘要">
+            <article class="metric-card"><div class="metric-icon mint">♙</div><div><strong id="residentCount">0</strong><span>今日照護長者</span></div><i class="metric-trend">在中心</i></article>
+            <article class="metric-card"><div class="metric-icon blue">▤</div><div><strong id="recordCount">0</strong><span>今日照護紀錄</span></div><i class="metric-trend">已同步</i></article>
+            <article class="metric-card"><div class="metric-icon amber">!</div><div><strong id="pendingCount">0</strong><span>待人工確認</span></div><i class="metric-trend warn">需處理</i></article>
+            <article class="metric-card"><div class="metric-icon purple">♧</div><div><strong id="staffCount">0</strong><span>今日登錄人員</span></div><i class="metric-trend">可追溯</i></article>
           </section>
-
-          <section class="metrics" aria-label="今日紀錄摘要">
-            <article class="metric-card">
-              <div class="metric-icon mint">▤</div>
-              <div><strong id="sourceCount">5</strong><span>原始資料筆數</span></div>
-            </article>
-            <article class="metric-card">
-              <div class="metric-icon amber">!</div>
-              <div><strong id="attentionCount">2</strong><span>待處理項目</span></div>
-            </article>
-            <article class="metric-card">
-              <div class="metric-icon blue">◌</div>
-              <div><strong id="savedCount">2</strong><span>已減少重複登打</span></div>
-            </article>
-            <article class="metric-card">
-              <div class="metric-icon lilac">✓</div>
-              <div><strong id="confirmedCount">0</strong><span>已人工確認</span></div>
-            </article>
+          <section class="dashboard-grid">
+            <article class="panel attendance-panel"><div class="panel-heading"><div><p class="section-label">DAILY STATUS</p><h3>日常紀錄總表</h3></div><button class="text-button" data-go="reports">查看中心報告</button></div><div class="status-bars" id="statusBars"></div></article>
+            <article class="panel summary-panel"><div class="panel-heading"><div><p class="section-label">TODAY'S VITALS</p><h3>今日生命徵象</h3></div><span class="muted-small">已記錄者</span></div><div class="donut-area"><div class="donut"><div><strong id="vitalRecorded">0</strong><span>已記錄</span></div></div><ul id="vitalLegend"></ul></div></article>
+            <article class="panel timeline-panel"><div class="panel-heading"><div><p class="section-label">LATEST RECORDS</p><h3>最新照護紀錄</h3></div><button class="text-button" data-go="residents">長者歷程</button></div><ol class="timeline" id="dashboardTimeline"></ol></article>
+            <article class="panel review-panel"><div class="panel-heading"><div><p class="section-label">HUMAN REVIEW</p><h3>待確認事項</h3></div><span class="count-pill" id="reviewBadge">0</span></div><div id="reviewQueue"></div></article>
           </section>
-
-          <section class="content-grid">
-            <article class="panel timeline-panel">
-              <div class="panel-heading">
-                <div><p class="section-label">TODAY'S FLOW</p><h3>今日處理流程</h3></div>
-                <button class="text-button" data-go="source">查看原始資料</button>
-              </div>
-              <ol class="timeline" id="timeline"></ol>
-            </article>
-
-            <article class="panel alert-panel">
-              <div class="panel-heading"><div><p class="section-label">AI CHECK</p><h3>需要您決定的事項</h3></div></div>
-              <div id="dashboardAlerts"></div>
-              <button class="secondary-button full" data-go="review">前往人工覆核</button>
-            </article>
-          </section>
-
-          <section class="principle-card">
-            <div class="principle-icon">⌑</div>
-            <div><h3>保留原始、由人確認</h3><p>每一筆 AI 整理結果都連回原始來源。系統不會補造缺漏數值，也不會覆蓋不同時間的量測。</p></div>
-            <button class="text-button" id="showPrinciples">查看規則</button>
-          </section>
+          <section class="architecture-card"><div class="architecture-step"><b>第一層｜人員管理</b><span>照服員登入、身分識別、操作權限</span></div><i>↓</i><div class="architecture-step"><b>第二層｜長者照護紀錄</b><span>基本資料、分類紀錄、原始資料保存</span></div><i>↓</i><div class="architecture-step"><b>第三層｜報告與確認</b><span>個別長者日報、中心總報告、人工覆核</span></div></section>
         </section>
 
-        <section class="view" id="source">
-          <section class="view-heading">
-            <div><p class="section-label">TRACEABLE SOURCE</p><h3>原始紀錄總覽</h3><p>所有來源皆唯讀保存，AI 僅建立可供覆核的結構化草稿。</p></div>
-            <div class="source-actions"><button class="primary-button" id="showEntryForm">＋ 新增原始紀錄</button><button class="secondary-button" id="resetDemo">重設示範資料</button></div>
-          </section>
-          <section class="panel entry-card hidden" id="entryCard" aria-labelledby="entryTitle">
-            <div class="entry-card-heading"><div><p class="section-label">FRONTLINE ENTRY</p><h3 id="entryTitle">輸入一筆新的原始紀錄</h3><p>這裡輸入的內容會以原始資料保存，AI 只能建立待覆核草稿。</p></div><button class="text-button" id="hideEntryForm">收起表單</button></div>
-            <form class="entry-form" id="recordForm">
-              <div class="form-field"><label for="entryTime">紀錄時間 <span aria-hidden="true">*</span></label><input id="entryTime" name="time" type="time" required /></div>
-              <div class="form-field"><label for="entryResident">服務對象代號 <span aria-hidden="true">*</span></label><input id="entryResident" name="resident" maxlength="20" placeholder="例如：L03" required /></div>
-              <div class="form-field"><label for="entryType">紀錄類型 <span aria-hidden="true">*</span></label><select id="entryType" name="type" required><option value="到班與量測">到班與量測</option><option value="活動參與">活動參與</option><option value="飲食紀錄">飲食紀錄</option><option value="照護觀察">照護觀察</option><option value="其他紀錄">其他紀錄</option></select></div>
-              <div class="form-field"><label for="entrySource">原始來源 <span aria-hidden="true">*</span></label><select id="entrySource" name="source" required><option value="paper">紙本紀錄單</option><option value="activity">活動表</option><option value="system">既有系統</option></select></div>
-              <div class="form-field entry-wide"><label for="entryText">原始紀錄內容 <span aria-hidden="true">*</span></label><textarea id="entryText" name="text" rows="3" maxlength="500" placeholder="照實輸入觀察或服務內容，例如：L03 午餐約吃九成，進食順利。" required></textarea><span class="input-hint">請照原始內容輸入；系統不會自動補寫未記錄的資訊。</span></div>
-              <div class="form-field entry-wide"><label for="entryNote">補充欄位（選填）</label><input id="entryNote" name="note" maxlength="120" placeholder="例如：血壓 120/75 mmHg、活動 20 分鐘" /></div>
-              <div class="entry-footer"><p>送出後會產生一筆「待人工覆核」草稿；正式紀錄仍須由人員確認。</p><button class="save-button entry-submit" type="submit">保存原始紀錄並建立草稿</button></div>
-            </form>
-          </section>
-          <section class="source-layout">
-            <article class="panel source-list-panel">
-              <div class="panel-heading"><h3>來源時間軸</h3><span class="count-chip" id="rawCountChip">5 筆</span></div>
-              <div class="source-list" id="sourceList"></div>
-            </article>
-            <article class="panel source-detail-panel" id="sourceDetail"></article>
-          </section>
+        <section class="view" id="residents">
+          <section class="view-heading"><div><p class="section-label">RESIDENT PROFILES</p><h3>長者管理</h3><p>建立基本檔案、查詢個人照護歷程與每日紀錄。</p></div><button class="primary-button" id="openResidentForm">＋ 新增長者</button></section>
+          <section class="panel resident-form hidden" id="residentFormPanel"><div class="compact-heading"><h3>建立長者基本檔案</h3><button class="text-button" id="closeResidentForm">收起</button></div><form id="residentForm" class="resident-entry-grid"><label>姓名／代號<input name="name" required maxlength="20" placeholder="例如：陳OO" /></label><label>性別<select name="gender"><option>女性</option><option>男性</option><option>未提供</option></select></label><label>生日<input name="birth" placeholder="例如：民國 37 年" maxlength="20" /></label><label>緊急聯絡人<input name="contact" placeholder="姓名／電話" maxlength="40" /></label><label class="span-2">過敏與健康注意事項<textarea name="notice" rows="2" placeholder="例如：對青黴素過敏；吞嚥時須注意"></textarea></label><div class="form-action"><button class="save-button" type="submit">儲存長者檔案</button></div></form></section>
+          <section class="resident-layout"><article class="panel resident-list-card"><div class="search-row"><input id="residentSearch" placeholder="搜尋姓名或長者編號" /><span>⌕</span></div><div id="residentList" class="resident-list"></div></article><article class="panel resident-profile" id="residentProfile"></article></section>
         </section>
 
-        <section class="view" id="review">
-          <section class="view-heading review-heading">
-            <div><p class="section-label">HUMAN IN THE LOOP</p><h3>人工覆核工作台</h3><p>確認、修正或保留原文後，才可建立正式照護紀錄。</p></div>
-            <div class="review-progress"><span id="progressText">已完成 0 / 4</span><div class="progress-bar"><i id="progressBar"></i></div></div>
-          </section>
-          <div class="review-list" id="reviewList"></div>
+        <section class="view" id="record">
+          <section class="view-heading"><div><p class="section-label">ONE-TIME ENTRY</p><h3>新增照護紀錄</h3><p>選擇長者與紀錄類別後，填寫實際觀察內容；系統會自動寫入登錄人員與時間。</p></div><span class="read-only-note">⌑ 原始輸入保存，不由 AI 改寫</span></section>
+          <section class="panel record-workspace"><form id="careRecordForm"><div class="record-top-row"><label>選擇長者<select id="recordResident" name="resident" required></select></label><div class="logged-user"><span>登錄人員</span><strong id="currentStaffName"></strong><small id="currentStaffRole"></small></div><label>紀錄時間<input type="time" id="recordTime" name="time" required /></label></div><div class="category-area"><p>選擇紀錄類別</p><div class="category-grid" id="categoryGrid"></div></div><div class="dynamic-form" id="dynamicFields"></div><div class="form-message" id="categoryMessage"></div><div class="record-actions"><p>送出後為「待人工確認」紀錄；確認前不會被 AI 視為正式照護紀錄。</p><button class="save-button large" type="submit">保存原始紀錄並送覆核</button></div></form></section>
         </section>
 
-        <section class="view" id="output">
-          <section class="view-heading">
-            <div><p class="section-label">READY TO EXPORT</p><h3>今日照護紀錄輸出</h3><p>輸出前，請完成所有待覆核事項。輸出內容包含來源與人工確認軌跡。</p></div>
-            <button class="primary-button" id="exportButton" disabled>匯出今日紀錄 <span>↓</span></button>
-          </section>
-          <section class="output-layout">
-            <article class="panel record-preview"><div class="panel-heading"><h3>正式紀錄預覽</h3><span id="recordStatus" class="status-pill neutral">待覆核</span></div><div id="recordPreview"></div></article>
-            <aside class="panel audit-panel"><p class="section-label">AUDIT TRAIL</p><h3>可追溯性</h3><ul id="auditTrail"></ul></aside>
-          </section>
+        <section class="view" id="reports">
+          <section class="view-heading"><div><p class="section-label">REPORT CENTER</p><h3>個別報告與中心總報告</h3><p>兩種報告使用同一份資料庫；個別資料依人員權限查看。</p></div><button class="secondary-button" id="downloadReport">↓ 下載個別日報</button></section>
+          <section class="report-switches"><button class="report-switch active" data-report="individual"><span>♙</span><div><b>個別長者日報</b><small id="individualReportName">L01</small></div></button><button class="report-switch" data-report="center"><span>▦</span><div><b>中心每日總報告</b><small>全體長者彙整</small></div></button></section>
+          <section class="report-panel active" id="individualReport"><div class="report-toolbar"><label>選擇長者<select id="reportResident"></select></label><span>日期：115 年 12 月 19 日</span></div><article class="panel daily-report" id="dailyReport"></article></section>
+          <section class="report-panel" id="centerReport"><article class="panel center-report"><div class="panel-heading"><div><p class="section-label">CENTER DAILY OVERVIEW</p><h3>中心每日總報告</h3></div><span class="status-chip confirmed">管理摘要</span></div><div class="center-stat-grid" id="centerStats"></div><div class="center-columns"><section><h4>各長者出席與紀錄</h4><div id="centerResidentRows"></div></section><section><h4>待確認與異常提醒</h4><div id="centerAlerts"></div></section></div><p class="privacy-note">⌑ 中心總報告只顯示統計與待處理事項；個別健康詳細資料須進入長者檔案後，依授權查看。</p></article></section>
         </section>
+
+        <section class="view" id="staff"><section class="view-heading"><div><p class="section-label">IDENTITY & ACCESS</p><h3>人員與權限</h3><p>每筆紀錄都保留登錄人員、角色與時間，支援交班追溯。</p></div><span class="read-only-note">示範登入模式</span></section><section class="staff-grid" id="staffList"></section></section>
       </main>
     </div>
-
-    <div class="modal-backdrop hidden" id="modalBackdrop" role="presentation">
-      <section class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
-        <button class="modal-close" id="modalClose" aria-label="關閉">×</button>
-        <p class="section-label">WORKFLOW RULES</p>
-        <h3 id="modalTitle">原型運作原則</h3>
-        <ol class="rules-list">
-          <li><b>先保存來源：</b>紙本、系統、活動表的原始資料各自保留。</li>
-          <li><b>AI 只做草稿：</b>辨識欄位、關聯重複資料、提示缺漏；不自動確認。</li>
-          <li><b>人員最後決定：</b>照服員可確認、修正或保留原文，系統留下時間與動作紀錄。</li>
-          <li><b>完整才可輸出：</b>缺漏數值必須由人補登；不同時間的量測不會合併或覆蓋。</li>
-        </ol>
-      </section>
-    </div>
-    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+    <div class="modal-backdrop hidden" id="modalBackdrop"><section class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><button class="modal-close" id="modalClose" aria-label="關閉">×</button><p class="section-label">SAFE RECORDING</p><h3 id="modalTitle">CARE FLOW 紀錄原則</h3><ol><li>每一筆原始紀錄都保存長者、時間與登錄人員。</li><li>AI 可整理、提示重複與缺漏，但不自行補寫或確認資料。</li><li>用藥的實際給藥與專業評估，須依機構規範由適當職責人員確認。</li><li>個別日報彙整真實紀錄；沒有資料時顯示「未記錄」。</li></ol></section></div>
+    <button class="floating-help" id="helpButton" aria-label="查看紀錄原則">?</button><div class="toast" id="toast" role="status" aria-live="polite"></div>
     <script src="app.js"></script>
   </body>
 </html>
