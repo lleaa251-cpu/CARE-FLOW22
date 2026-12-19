@@ -31,7 +31,7 @@
       <main>
         <header class="topbar">
           <div><p class="eyebrow">日照中心・115 年 12 月 19 日</p><h2 id="pageTitle">今日照護總覽</h2></div>
-          <div class="operator-box"><span class="online-dot"></span><label for="staffSwitcher">目前登入</label><select id="staffSwitcher" aria-label="切換登入人員"></select></div>
+          <div class="operator-box"><span class="online-dot"></span><div><span class="identity-label">目前登入</span><strong id="staffIdentityName"></strong><small id="staffIdentityRole"></small></div><button class="logout-button" id="logoutButton">登出</button></div>
         </header>
 
         <section class="view active" id="dashboard">
@@ -80,7 +80,8 @@
       </main>
     </div>
     <div class="modal-backdrop hidden" id="modalBackdrop"><section class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><button class="modal-close" id="modalClose" aria-label="關閉">×</button><p class="section-label">SAFE RECORDING</p><h3 id="modalTitle">CARE FLOW 紀錄原則</h3><ol><li>每一筆原始紀錄都保存長者、時間與登錄人員。</li><li>AI 可整理、提示重複與缺漏，但不自行補寫或確認資料。</li><li>用藥的實際給藥與專業評估，須依機構規範由適當職責人員確認。</li><li>個別日報彙整真實紀錄；沒有資料時顯示「未記錄」。</li></ol></section></div>
+    <div class="login-gate" id="loginGate" role="dialog" aria-modal="true" aria-labelledby="loginTitle"><section class="login-card"><div class="login-logo">＋</div><p class="section-label">CARE FLOW</p><h2 id="loginTitle">登入智慧照護紀錄</h2><p class="login-intro">請選擇本次使用身分。登入後，此裝置會記住您的身分，直到您主動登出。</p><div class="login-options" id="loginOptions"></div><p class="login-note">展示原型使用示範帳號，資料僅保存在此瀏覽器。</p></section></div>
     <button class="floating-help" id="helpButton" aria-label="查看紀錄原則">?</button><div class="toast" id="toast" role="status" aria-live="polite"></div>
-    <script src="app.js?v=de69bee"></script>
+    <script src="app.js?v=mobile-login-v1"></script>
   </body>
 </html>

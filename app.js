@@ -12,7 +12,7 @@ const categoryMeta = {
 
 const defaultPlan = ["attendance", "vital", "meal", "io", "activity"];
 const initialState = {
-  currentStaffId: "S01", selectedResidentId: "L01", reportResidentId: "L01", activeCategory: "vital", reviewFilter: "all", reviewResidentFilter: "all",
+  currentStaffId: "S01", signedIn: false, selectedResidentId: "L01", reportResidentId: "L01", activeCategory: "vital", reviewFilter: "all", reviewResidentFilter: "all",
   staff: [
     { id: "S01", name: "王小安", role: "照服員", rights: ["新增日常照護紀錄", "查詢授權長者資料", "送出待確認紀錄"] },
     { id: "S02", name: "陳小美", role: "照服員", rights: ["新增日常照護紀錄", "查詢授權長者資料", "送出待確認紀錄"] },
@@ -39,6 +39,7 @@ function loadState() {
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
     if (!saved) return clone(initialState);
+    saved.signedIn = saved.signedIn === true;
     saved.residents = (saved.residents || []).map(resident => ({ ...resident, dailyPlan: resident.dailyPlan || defaultPlan }));
     saved.records = (saved.records || []).map(record => ({ ...record, reviewNote: record.reviewNote || "" }));
     return { ...clone(initialState), ...saved };
@@ -83,7 +84,11 @@ function navigate(viewId) {
   byId("pageTitle").textContent = titles[viewId]; renderAll(); window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
-function renderStaffSwitcher() { byId("staffSwitcher").innerHTML = state.staff.map(person => `<option value="${person.id}" ${person.id === state.currentStaffId ? "selected" : ""}>${escapeHtml(person.name)}｜${escapeHtml(person.role)}</option>`).join(""); }
+function renderStaffIdentity() { const staff = currentStaff(); byId("staffIdentityName").textContent = staff.name; byId("staffIdentityRole").textContent = staff.role; }
+function renderLoginOptions() { byId("loginOptions").innerHTML = state.staff.map(person => `<button class="login-option" data-login-gate="${person.id}"><span class="login-avatar">${escapeHtml(person.name.charAt(0))}</span><span><b>${escapeHtml(person.name)}</b><small>${escapeHtml(person.role)}</small></span><i>→</i></button>`).join(""); all("[data-login-gate]").forEach(button => button.addEventListener("click", () => signInAs(button.dataset.loginGate, "登入成功，已在此裝置記住您的身分。"))); }
+function renderLoginGate() { renderLoginOptions(); byId("loginGate").classList.toggle("hidden", state.signedIn); document.body.classList.toggle("login-required", !state.signedIn); }
+function signInAs(id, message = "已切換登入身分。") { state.currentStaffId = id; state.signedIn = true; saveState(); renderAll(); renderLoginGate(); showToast(message); }
+function signOut() { state.signedIn = false; saveState(); renderLoginGate(); showToast("已登出此裝置，請重新選擇登入身分。"); }
 
 function renderOutstandingResidents() {
   const outstanding = state.residents.map(resident => {
@@ -160,9 +165,9 @@ function renderReviewManagement() {
   all("[data-keep-pending]").forEach(button => button.addEventListener("click", () => showToast("此筆紀錄維持待確認狀態，原始內容已保存。")));
 }
 
-function renderStaff() { byId("staffList").innerHTML = state.staff.map(person => `<article class="panel staff-card ${person.id === state.currentStaffId ? "current" : ""}"><div class="staff-card-top"><span class="avatar">${escapeHtml(person.name.charAt(0))}</span><div><h3>${escapeHtml(person.name)}</h3><p>帳號：${escapeHtml(person.id)}</p></div></div><span class="role-badge">${escapeHtml(person.role)}</span><ul>${person.rights.map(right => `<li>${escapeHtml(right)}</li>`).join("")}</ul>${person.id === state.currentStaffId ? `<p class="current-user">✓ 目前登入身分</p>` : `<button class="secondary-button" data-login="${person.id}">以此身分登入</button>`}</article>`).join(""); all("[data-login]").forEach(button => button.addEventListener("click", () => { state.currentStaffId = button.dataset.login; saveState(); renderAll(); showToast(`已切換為 ${currentStaff().name}（${currentStaff().role}）。`); })); }
+function renderStaff() { byId("staffList").innerHTML = state.staff.map(person => `<article class="panel staff-card ${person.id === state.currentStaffId ? "current" : ""}"><div class="staff-card-top"><span class="avatar">${escapeHtml(person.name.charAt(0))}</span><div><h3>${escapeHtml(person.name)}</h3><p>帳號：${escapeHtml(person.id)}</p></div></div><span class="role-badge">${escapeHtml(person.role)}</span><ul>${person.rights.map(right => `<li>${escapeHtml(right)}</li>`).join("")}</ul>${person.id === state.currentStaffId ? `<p class="current-user">✓ 目前登入身分</p>` : `<button class="secondary-button" data-login="${person.id}">切換為此身分</button>`}</article>`).join(""); all("[data-login]").forEach(button => button.addEventListener("click", () => signInAs(button.dataset.login, `已切換為 ${staffById(button.dataset.login).name}（${staffById(button.dataset.login).role}）。`))); }
 
-function renderAll() { renderStaffSwitcher(); renderDashboard(); renderResidents(); renderRecordWorkspace(); renderReports(); renderReviewManagement(); renderStaff(); }
+function renderAll() { renderStaffIdentity(); renderDashboard(); renderResidents(); renderRecordWorkspace(); renderReports(); renderReviewManagement(); renderStaff(); }
 function confirmRecord(id, note) { const record = recordById(id); if (!record) return; record.status = "confirmed"; record.reviewNote = note || record.reviewNote; saveState(); renderAll(); showToast("已完成人工確認，紀錄現在可納入正式日報。"); }
 function resolveResidentInput(value) { const text = String(value || "").trim().toLowerCase(); return state.residents.find(resident => [resident.id, resident.name, `${resident.id}｜${resident.name}`].some(item => item.toLowerCase() === text)) || state.residents.find(resident => `${resident.id}${resident.name}`.toLowerCase().includes(text)); }
 
@@ -183,7 +188,7 @@ function renderPlanOptions() { byId("residentPlanOptions").innerHTML = Object.en
 function downloadIndividualReport() { const resident = residentById(state.reportResidentId); const records = recordsFor(resident.id); const lines = [`CARE FLOW｜${resident.id} ${resident.name} 一日照護報告`, "日期：115 年 12 月 19 日", "", "【資料完整性檢查】"]; Object.entries(categoryMeta).forEach(([key, meta]) => lines.push(`${meta.title}：${statusCopy(planFor(resident).includes(key) ? categoryStatus(resident.id, key) : "notApplicable")}`)); lines.push(""); Object.entries(categoryMeta).forEach(([key, meta]) => { lines.push(`【${meta.title}】`); const items = records.filter(record => record.category === key); if (!items.length) lines.push(planFor(resident).includes(key) ? "尚未登錄（不代表照護工作未完成）" : "不適用"); else items.forEach(record => lines.push(`${record.time} ${summary(record)}（${staffById(record.staffId).name} 登錄・${statusLabel(record.status)}）`)); lines.push(""); }); const blob = new Blob([lines.join("\n")], { type: "text/plain;charset=utf-8" }); const link = document.createElement("a"); link.href = URL.createObjectURL(blob); link.download = `${resident.id}_${resident.name}_每日照護報告.txt`; link.click(); URL.revokeObjectURL(link.href); showToast("已下載個別長者一日照護報告。 "); }
 
 all(".nav-item").forEach(button => button.addEventListener("click", () => navigate(button.dataset.view))); all("[data-go]").forEach(button => button.addEventListener("click", () => navigate(button.dataset.go)));
-byId("staffSwitcher").addEventListener("change", event => { state.currentStaffId = event.target.value; saveState(); renderAll(); showToast(`已切換為 ${currentStaff().name}（${currentStaff().role}）。`); });
+byId("logoutButton").addEventListener("click", signOut);
 byId("residentSearch").addEventListener("input", renderResidents); byId("openResidentForm").addEventListener("click", () => { renderPlanOptions(); byId("residentFormPanel").classList.remove("hidden"); }); byId("closeResidentForm").addEventListener("click", () => byId("residentFormPanel").classList.add("hidden")); byId("residentForm").addEventListener("submit", submitResident);
 byId("careRecordForm").addEventListener("submit", submitCareRecord); byId("recordResidentSearch").addEventListener("change", event => { const resident = resolveResidentInput(event.target.value); if (resident) { state.selectedResidentId = resident.id; byId("recordResident").value = resident.id; saveState(); renderRecordWorkspace(); } });
 byId("reportResident").addEventListener("change", event => { state.reportResidentId = event.target.value; saveState(); renderReports(); }); all("[data-report]").forEach(button => button.addEventListener("click", () => { all(".report-switch").forEach(item => item.classList.toggle("active", item === button)); all(".report-panel").forEach(panel => panel.classList.toggle("active", panel.id === `${button.dataset.report}Report`)); })); byId("downloadReport").addEventListener("click", downloadIndividualReport);
@@ -191,3 +196,4 @@ byId("reviewFilter").addEventListener("change", event => { state.reviewFilter = 
 byId("helpButton").addEventListener("click", () => byId("modalBackdrop").classList.remove("hidden")); byId("modalClose").addEventListener("click", () => byId("modalBackdrop").classList.add("hidden")); byId("modalBackdrop").addEventListener("click", event => { if (event.target === byId("modalBackdrop")) byId("modalBackdrop").classList.add("hidden"); });
 
 renderAll();
+renderLoginGate();
