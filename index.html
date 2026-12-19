@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>照護紀錄助手｜人工覆核原型</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700&family=Nunito+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true">＋</div>
+          <div>
+            <p class="eyebrow">CARE FLOW</p>
+            <h1>照護紀錄助手</h1>
+          </div>
+        </div>
+
+        <nav aria-label="主選單">
+          <button class="nav-item active" data-view="dashboard"><span>▦</span>今日總覽</button>
+          <button class="nav-item" data-view="source"><span>▤</span>原始紀錄</button>
+          <button class="nav-item" data-view="review"><span>✓</span>人工覆核 <b id="reviewBadge">4</b></button>
+          <button class="nav-item" data-view="output"><span>↗</span>輸出紀錄</button>
+        </nav>
+
+        <div class="sidebar-note">
+          <span class="shield">⌑</span>
+          <p>AI 只建立草稿<br />正式紀錄須經人員確認</p>
+        </div>
+        <p class="profile">照服員　王小安<br /><span>日照中心・示範帳號</span></p>
+      </aside>
+
+      <main>
+        <header class="topbar">
+          <div>
+            <p class="eyebrow">日照中心・115 年 12 月 19 日</p>
+            <h2 id="pageTitle">今日照護紀錄</h2>
+          </div>
+          <div class="top-actions">
+            <span class="sync"><i></i> 已同步原始資料</span>
+            <button class="help-button" id="helpButton" aria-label="查看操作說明">?</button>
+          </div>
+        </header>
+
+        <section class="view active" id="dashboard">
+          <section class="hero-card">
+            <div>
+              <p class="hero-kicker">AI 整理完成，等待您的確認</p>
+              <h3>把重複抄寫，變成一次確認。</h3>
+              <p>系統已將紙本、活動表與系統資料整理成同一條時間軸；原始資料不會被覆寫。</p>
+            </div>
+            <button class="primary-button" data-go="review">開始覆核 <span>→</span></button>
+          </section>
+
+          <section class="metrics" aria-label="今日紀錄摘要">
+            <article class="metric-card">
+              <div class="metric-icon mint">▤</div>
+              <div><strong id="sourceCount">5</strong><span>原始資料筆數</span></div>
+            </article>
+            <article class="metric-card">
+              <div class="metric-icon amber">!</div>
+              <div><strong id="attentionCount">2</strong><span>待處理項目</span></div>
+            </article>
+            <article class="metric-card">
+              <div class="metric-icon blue">◌</div>
+              <div><strong id="savedCount">2</strong><span>已減少重複登打</span></div>
+            </article>
+            <article class="metric-card">
+              <div class="metric-icon lilac">✓</div>
+              <div><strong id="confirmedCount">0</strong><span>已人工確認</span></div>
+            </article>
+          </section>
+
+          <section class="content-grid">
+            <article class="panel timeline-panel">
+              <div class="panel-heading">
+                <div><p class="section-label">TODAY'S FLOW</p><h3>今日處理流程</h3></div>
+                <button class="text-button" data-go="source">查看原始資料</button>
+              </div>
+              <ol class="timeline" id="timeline"></ol>
+            </article>
+
+            <article class="panel alert-panel">
+              <div class="panel-heading"><div><p class="section-label">AI CHECK</p><h3>需要您決定的事項</h3></div></div>
+              <div id="dashboardAlerts"></div>
+              <button class="secondary-button full" data-go="review">前往人工覆核</button>
+            </article>
+          </section>
+
+          <section class="principle-card">
+            <div class="principle-icon">⌑</div>
+            <div><h3>保留原始、由人確認</h3><p>每一筆 AI 整理結果都連回原始來源。系統不會補造缺漏數值，也不會覆蓋不同時間的量測。</p></div>
+            <button class="text-button" id="showPrinciples">查看規則</button>
+          </section>
+        </section>
+
+        <section class="view" id="source">
+          <section class="view-heading">
+            <div><p class="section-label">TRACEABLE SOURCE</p><h3>原始紀錄總覽</h3><p>所有來源皆唯讀保存，AI 僅建立可供覆核的結構化草稿。</p></div>
+            <div class="source-actions"><button class="primary-button" id="showEntryForm">＋ 新增原始紀錄</button><button class="secondary-button" id="resetDemo">重設示範資料</button></div>
+          </section>
+          <section class="panel entry-card hidden" id="entryCard" aria-labelledby="entryTitle">
+            <div class="entry-card-heading"><div><p class="section-label">FRONTLINE ENTRY</p><h3 id="entryTitle">輸入一筆新的原始紀錄</h3><p>這裡輸入的內容會以原始資料保存，AI 只能建立待覆核草稿。</p></div><button class="text-button" id="hideEntryForm">收起表單</button></div>
+            <form class="entry-form" id="recordForm">
+              <div class="form-field"><label for="entryTime">紀錄時間 <span aria-hidden="true">*</span></label><input id="entryTime" name="time" type="time" required /></div>
+              <div class="form-field"><label for="entryResident">服務對象代號 <span aria-hidden="true">*</span></label><input id="entryResident" name="resident" maxlength="20" placeholder="例如：L03" required /></div>
+              <div class="form-field"><label for="entryType">紀錄類型 <span aria-hidden="true">*</span></label><select id="entryType" name="type" required><option value="到班與量測">到班與量測</option><option value="活動參與">活動參與</option><option value="飲食紀錄">飲食紀錄</option><option value="照護觀察">照護觀察</option><option value="其他紀錄">其他紀錄</option></select></div>
+              <div class="form-field"><label for="entrySource">原始來源 <span aria-hidden="true">*</span></label><select id="entrySource" name="source" required><option value="paper">紙本紀錄單</option><option value="activity">活動表</option><option value="system">既有系統</option></select></div>
+              <div class="form-field entry-wide"><label for="entryText">原始紀錄內容 <span aria-hidden="true">*</span></label><textarea id="entryText" name="text" rows="3" maxlength="500" placeholder="照實輸入觀察或服務內容，例如：L03 午餐約吃九成，進食順利。" required></textarea><span class="input-hint">請照原始內容輸入；系統不會自動補寫未記錄的資訊。</span></div>
+              <div class="form-field entry-wide"><label for="entryNote">補充欄位（選填）</label><input id="entryNote" name="note" maxlength="120" placeholder="例如：血壓 120/75 mmHg、活動 20 分鐘" /></div>
+              <div class="entry-footer"><p>送出後會產生一筆「待人工覆核」草稿；正式紀錄仍須由人員確認。</p><button class="save-button entry-submit" type="submit">保存原始紀錄並建立草稿</button></div>
+            </form>
+          </section>
+          <section class="source-layout">
+            <article class="panel source-list-panel">
+              <div class="panel-heading"><h3>來源時間軸</h3><span class="count-chip" id="rawCountChip">5 筆</span></div>
+              <div class="source-list" id="sourceList"></div>
+            </article>
+            <article class="panel source-detail-panel" id="sourceDetail"></article>
+          </section>
+        </section>
+
+        <section class="view" id="review">
+          <section class="view-heading review-heading">
+            <div><p class="section-label">HUMAN IN THE LOOP</p><h3>人工覆核工作台</h3><p>確認、修正或保留原文後，才可建立正式照護紀錄。</p></div>
+            <div class="review-progress"><span id="progressText">已完成 0 / 4</span><div class="progress-bar"><i id="progressBar"></i></div></div>
+          </section>
+          <div class="review-list" id="reviewList"></div>
+        </section>
+
+        <section class="view" id="output">
+          <section class="view-heading">
+            <div><p class="section-label">READY TO EXPORT</p><h3>今日照護紀錄輸出</h3><p>輸出前，請完成所有待覆核事項。輸出內容包含來源與人工確認軌跡。</p></div>
+            <button class="primary-button" id="exportButton" disabled>匯出今日紀錄 <span>↓</span></button>
+          </section>
+          <section class="output-layout">
+            <article class="panel record-preview"><div class="panel-heading"><h3>正式紀錄預覽</h3><span id="recordStatus" class="status-pill neutral">待覆核</span></div><div id="recordPreview"></div></article>
+            <aside class="panel audit-panel"><p class="section-label">AUDIT TRAIL</p><h3>可追溯性</h3><ul id="auditTrail"></ul></aside>
+          </section>
+        </section>
+      </main>
+    </div>
+
+    <div class="modal-backdrop hidden" id="modalBackdrop" role="presentation">
+      <section class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+        <button class="modal-close" id="modalClose" aria-label="關閉">×</button>
+        <p class="section-label">WORKFLOW RULES</p>
+        <h3 id="modalTitle">原型運作原則</h3>
+        <ol class="rules-list">
+          <li><b>先保存來源：</b>紙本、系統、活動表的原始資料各自保留。</li>
+          <li><b>AI 只做草稿：</b>辨識欄位、關聯重複資料、提示缺漏；不自動確認。</li>
+          <li><b>人員最後決定：</b>照服員可確認、修正或保留原文，系統留下時間與動作紀錄。</li>
+          <li><b>完整才可輸出：</b>缺漏數值必須由人補登；不同時間的量測不會合併或覆蓋。</li>
+        </ol>
+      </section>
+    </div>
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+    <script src="app.js"></script>
+  </body>
+</html>
