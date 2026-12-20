@@ -239,3 +239,105 @@ test("QR migration adds persistent identifiers without changing original records
   const saved=JSON.parse(migrated.storage.get("care-flow-demo-state-v5"));assert.deepEqual(saved.records,old.records);assert.equal(new Set(saved.residents.map(r=>r.qrId)).size,old.residents.length);
   assert.equal(saved.residents[0].qrId,boot(Object.fromEntries(migrated.storage)).run("state.residents[0].qrId"));
 });
+
+const COMPETITION_DATE="2026-12-19";
+const CASES=[
+  "09:10 L01 到班，血壓 128/76 mmHg，照服員已記錄。",
+  "10:20 L01 參與團體活動 15 分鐘，照服員另寫在活動表。",
+  "12:05 L02 午餐約吃八成，紙本與系統均有相同紀錄。",
+  "14:30 L01 再次量測，紀錄尚未填入數值。"
+];
+function importDoc(app,fields){app.context.importArgs={date:COMPETITION_DATE,source:"paper",...fields};return plain(app.run("commitPreparedImport(prepareImport(importArgs))"));}
+test("competition four source lines: five candidate events, correct residents and times, no fabricated fields",()=>{
+  const app=boot();stage(app,"S01");
+  const {entry,records}=importDoc(app,{text:CASES.join("\n")});
+  assert.equal(entry.text,CASES.join("\n"));assert.equal(records.length,5);
+  assert.equal(app.run("state.rawSources.length"),1);
+  const bp=records.find(r=>r.time==="09:10"&&r.category==="vital");
+  assert.deepEqual(bp.values,{systolic:"128",diastolic:"76"});assert.equal(bp.residentId,"L01");assert.equal(bp.sourceFragment,CASES[0]);
+  assert.ok(records.some(r=>r.category==="attendance"&&r.time==="09:10"&&r.values.event==="入托簽到"));
+  const activity=records.find(r=>r.category==="activity");assert.deepEqual(activity.values,{activity:"團體活動",duration:"15"});assert.equal(activity.time,"10:20");
+  const meal=records.find(r=>r.category==="meal");assert.equal(meal.residentId,"L02");assert.deepEqual(meal.values,{meal:"午餐",intake:"八成"});assert.match(meal.note,/約略/);
+  const missing=records.find(r=>r.time==="14:30");assert.deepEqual(missing.values,{});assert.equal(missing.status,"needs_data");
+  assert.ok(records.every(r=>r.status!=="confirmed"));
+  assert.notEqual(bp.id,missing.id);assert.equal(Core.possibleDuplicates(missing,records).length,0);
+  const reload=boot(Object.fromEntries(app.storage));assert.equal(reload.run("state.records.length"),5);assert.equal(reload.run("state.rawSources[0].text"),CASES.join("\n"));
+});
+test("competition duplicate paper and system: two source records, confirmed event counted once, both original sources retained",()=>{
+  const app=boot();stage(app,"S03");
+  const sys=importDoc(app,{text:CASES[2],source:"system"}).records[0];
+  app.context.sys=sys.id;
+  review(app,sys.id,"confirm",formFor(app,sys.id));
+  assert.equal(app.run("recordById(sys).status"),"confirmed");
+  const paper=importDoc(app,{text:CASES[2],source:"paper"}).records[0];app.context.paper=paper.id;
+  assert.equal(paper.status,"suspected_duplicate");assert.equal(app.run("state.rawSources.length"),2);
+  review(app,paper.id,"confirm",formFor(app,paper.id));assert.equal(app.run("recordById(paper).status"),"suspected_duplicate");
+  review(app,paper.id,"linked_duplicate",formFor(app,paper.id,"已比對紙本與系統，同一午餐",{canonical:sys.id}));
+  assert.equal(app.run("effectiveRecords(state.records).length"),1);
+  assert.equal(app.run("state.records.length"),2);assert.equal(app.run("state.rawSources.length"),2);
+  assert.equal(app.run("recordById(paper).duplicateOf"),sys.id);
+  assert.throws(()=>importDoc(app,{text:CASES[2],source:"paper"}),/相同原始文件已匯入/);
+  assert.equal(app.run("state.records.length"),2);
+});
+test("competition OCR correction preserves original OCR text/image, unrecognized lines stay in review queue",()=>{
+  const app=boot();stage(app,"S01");
+  const image="data:image/png;base64,AAAA";
+  const first="09:10 L01 血壓 12B/76",corrected="09:10 L01 血壓 128/76";
+  const {entry,records}=importDoc(app,{text:first,reviewedText:corrected,originalImage:image,method:"ocr",fileName:"demo.png"});
+  assert.equal(entry.text,first);assert.equal(entry.reviewedText,corrected);assert.equal(entry.originalImage,image);
+  assert.deepEqual(records[0].values,{systolic:"128",diastolic:"76"});assert.equal(records[0].originalText,first);
+  const unknown=importDoc(app,{text:"找不到長者的手寫資料"});
+  assert.equal(unknown.records.length,0);assert.ok(unknown.entry.extractionWarnings.length);
+  app.run('state.currentStaffId="N01";state.reviewDate="all";renderReviewManagement()');
+  assert.ok(app.elements.get("rawWarningQueue").innerHTML.includes("找不到長者"));
+  assert.ok(app.elements.get("reviewManagement").innerHTML.includes("檢視原始紙本照片"));
+});
+test("competition conflicting same-minute values cannot be linked; nearby different time is distinct",()=>{
+  const app=boot();stage(app);
+  const a=create(app),b=create(app,{values:{systolic:"130",diastolic:"78"}});app.context.b=b;
+  assert.equal(app.run("recordById(b).status"),"suspected_duplicate");
+  review(app,b,"linked_duplicate",formFor(app,b,"試圖關聯",{canonical:a}));
+  assert.equal(app.run("recordById(b).duplicateOf"),undefined);
+  assert.equal(app.run("recordById(b).status"),"suspected_duplicate");
+  const c=create(app,{time:"09:13"});app.context.c=c;
+  assert.equal(app.run("recordById(c).status"),"pending");assert.equal(app.run("CareCore.nearbyEvents(recordById(c),state.records).length"),2);
+});
+test("competition reports reuse activity/handoff/audit without re-entry; pending status visible",()=>{
+  const app=boot();stage(app,"S01");importDoc(app,{text:CASES.join("\n")});
+  app.run('state.reportDate="2026-12-19";state.reportResidentId="L01";reportPurpose="activity";renderReports()');
+  assert.match(app.elements.get("dailyReport").innerHTML,/活動參與紀錄/);assert.match(app.elements.get("dailyReport").innerHTML,/15 分鐘/);
+  assert.match(app.run('reportExport().lines.join("\\n")'),/待覆核/);
+  app.run('reportPurpose="handoff";renderReports()');
+  assert.match(app.elements.get("dailyReport").innerHTML,/14:30/);assert.match(app.elements.get("dailyReport").innerHTML,/待補資料/);
+  app.run('reportPurpose="audit";renderReports()');
+  assert.match(app.elements.get("dailyReport").innerHTML,/原始紀錄/);assert.match(app.run('reportExport().lines.join("\\n")'),/照服員另寫在活動表/);
+  assert.equal(app.run("state.records.length"),5);
+});
+test("competition only-time entry retained as missing data rather than discarded",()=>{
+  const app=boot();stage(app,"S01");
+  app.run('state.recordDate="2026-12-19";renderRecordWorkspace()');
+  app.context.submit={preventDefault(){},currentTarget:{fields:{date:COMPETITION_DATE,"sheet-vital-count":"1","sheet-vital-0-time":"14:30"}}};
+  app.run("submitCareRecord(submit)");
+  assert.equal(app.run("state.records.length"),1);assert.equal(app.run("state.records[0].time"),"14:30");assert.equal(app.run("state.records[0].status"),"needs_data");
+  assert.equal(app.run("state.records[0].values.systolic"),"");
+});
+test("competition import rejected for signed-out and director; failed storage is atomic",()=>{
+  const app=boot();stage(app,"D01");assert.throws(()=>importDoc(app,{text:CASES[0]}),/不能匯入/);
+  app.run('state.currentStaffId="S01"');
+  app.storage.set("care-flow-demo-state-v5","other tab");
+  assert.throws(()=>importDoc(app,{text:CASES[0]}));
+  assert.equal(app.run("state.records.length"),0);assert.equal(app.run("state.rawSources.length"),0);assert.equal(app.storage.get("care-flow-demo-state-v5"),"other tab");
+});
+test("competition demonstration QR uses fixed seed across devices, preserves old local token, rejects unknown custom resident",()=>{
+  const app=boot();stage(app);const fixed=app.run("DEMO_QR_IDS.L01");
+  app.run('state.residents[0].qrId="Qold-local-123456789";');
+  assert.equal(app.run("publicQrId(state.residents[0])"),fixed);assert.equal(app.run('qrResident("Qold-local-123456789").id'),"L01");
+  app.context.fixed=fixed;assert.equal(app.run("qrResident(fixed).id"),"L01");
+  app.run('state.residents[0].name="非示範長者"');assert.equal(app.run("qrResident(fixed)"),null);
+});
+test("competition CSV rows with quoted cells preserve the original and ignore headers",()=>{
+  const doc='"時間","長者編號","原始紀錄"\n"09:10","L01","到班，血壓 128/76 mmHg"\n"12:05","L02","午餐約吃八成"';
+  const result=Core.parseDocument({date:COMPETITION_DATE,text:doc},residents);
+  assert.equal(result.events.length,3);assert.equal(result.warnings.length,0);
+  assert.equal(result.events.find(r=>r.category==="meal").sourceFragment,doc.split("\n")[2]);
+});

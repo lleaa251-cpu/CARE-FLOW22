@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><title>CARE FLOW isolated OCR</title>
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Tyq7TPCz4NXWvGGzWT+ePd5AyQJoKHZ9rsgAUXeTN2A=' 'wasm-unsafe-eval' https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js https://cdn.jsdelivr.net/npm/tesseract.js-core@5.1.1/; worker-src blob:; connect-src https://cdn.jsdelivr.net/npm/@tesseract.js-data/eng@1.0.0/4.0.0_best_int/eng.traineddata.gz https://cdn.jsdelivr.net/npm/@tesseract.js-data/chi_tra@1.0.0/4.0.0_best_int/chi_tra.traineddata.gz https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/worker.min.js https://cdn.jsdelivr.net/npm/tesseract.js-core@5.1.1/ blob:; img-src data: blob:; child-src blob:; form-action 'none'; base-uri 'none'">
+</head><body><script>
+"use strict";
+let running=false;
+const send=(token,type,data)=>parent.postMessage({channel:"care-flow-ocr",token,type,data},"*");
+const CDN="https://cdn.jsdelivr.net/npm/";
+const assets=[
+  {code:"eng",url:CDN+"@tesseract.js-data/eng@1.0.0/4.0.0_best_int/eng.traineddata.gz",integrity:"sha384-JI+fraGAoc5GBGIliuqzHRnP1nJyrukg5ggNSBv/TO+YOVj+6Te6XXQOx7ia10xq"},
+  {code:"chi_tra",url:CDN+"@tesseract.js-data/chi_tra@1.0.0/4.0.0_best_int/chi_tra.traineddata.gz",integrity:"sha384-RrBIGZDvmI/+mutpKm3fGQ6S6bJyJ3g3WytGWwd98H7OuFTnMT8GJHV1xIpwgvPp"}
+];
+async function verifiedDownload(url,integrity){
+  const response=await fetch(url,{integrity,credentials:"omit",mode:"cors",referrerPolicy:"no-referrer",redirect:"error"});
+  if(!response.ok)throw Error("OCR 資源下載失敗");
+  return response.arrayBuffer();
+}
+addEventListener("message",async e=>{
+  if(e.source!==parent||e.data?.channel!=="care-flow-ocr"||running)return;
+  const {token,image}=e.data;
+  if(typeof image!=="string"||!/^data:image\/(png|jpeg|webp);base64,/.test(image)||image.length>1500000)return;
+  running=true;let worker,workerUrl;
+  try{
+    const scriptReady=new Promise((resolve,reject)=>{
+      const script=document.createElement("script");
+      script.src=CDN+"tesseract.js@5.1.1/dist/tesseract.min.js";
+      script.integrity="sha384-GJqSu7vueQ9qN0E9yLPb3Wtpd7OrgK8KmYzC8T1IysG1bcvxvIO4qtYR/D3A991F";
+      script.crossOrigin="anonymous";script.referrerPolicy="no-referrer";
+      script.onload=resolve;script.onerror=()=>reject(Error("OCR 程式下載或完整性驗證失敗"));document.head.append(script);
+    });
+    const [workerBytes]=await Promise.all([
+      verifiedDownload(CDN+"tesseract.js@5.1.1/dist/worker.min.js","sha384-zxn+VqofFzXpH99dUb3fa4ywoSBQJPy6/6oEaJHPlblZXr53a0g1Jl6720vgSzB7"),
+      scriptReady
+    ]);
+    // The upstream v5 worker requests language files from an unversioned default
+    // CDN path. Narrow those two requests to pinned, integrity-checked assets.
+    // The verified upstream worker bytes themselves are not modified.
+    const bootstrap=`const verifiedModels=${JSON.stringify(assets)};
+const originalFetch=globalThis.fetch.bind(globalThis);
+globalThis.fetch=(resource,options)=>{
+  const url=typeof resource==="string"?resource:resource.url;
+  const model=verifiedModels.find(a=>url==="https://cdn.jsdelivr.net/npm/@tesseract.js-data/"+a.code+"/4.0.0_best_int/"+a.code+".traineddata.gz");
+  if(model)return originalFetch(model.url,{integrity:model.integrity,credentials:"omit",mode:"cors",referrerPolicy:"no-referrer",redirect:"error"});
+  return originalFetch(resource,options);
+};
+`;
+    workerUrl=URL.createObjectURL(new Blob([bootstrap,workerBytes],{type:"text/javascript"}));
+    worker=await Tesseract.createWorker(["eng","chi_tra"],1,{
+      workerPath:workerUrl,workerBlobURL:false,
+      corePath:CDN+"tesseract.js-core@5.1.1",
+      cacheMethod:"none",
+      logger:m=>send(token,"progress",Math.round((m.progress||0)*100)+"% "+m.status)
+    });
+    const result=await worker.recognize(image);
+    send(token,"done",result.data.text);
+  }catch(e){send(token,"error",String(e.message||e));}
+  finally{
+    if(worker)try{await worker.terminate()}catch(e){}
+    if(workerUrl)URL.revokeObjectURL(workerUrl);
+    running=false;
+  }
+});
+</script></body></html>

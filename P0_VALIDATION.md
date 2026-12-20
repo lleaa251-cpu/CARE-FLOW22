@@ -1,6 +1,6 @@
 # CARE FLOW 第一階段回歸驗收（2026-12-20）
 
-此紀錄更新舊版 P0 規則式擷取驗收。前端模式仍為競賽原型；沒有真正 OCR/AI 服務。
+此文件為早期 P0 與紙本表格版本的歷史驗收。後續競賽展示版（包括瀏覽器 OCR）請見 [COMPETITION_VALIDATION.md](COMPETITION_VALIDATION.md)。前端仍為原型，沒有後端 AI 服務。
 
 ## 已執行的自動測試
 
