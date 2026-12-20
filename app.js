@@ -306,10 +306,11 @@ function addParsedRecords(rawEntry) {
   records.forEach(r=>markStatus(r,pool));state.records.push(...records);return records;
 }
 const CONTEST_TEXT="09:10 L01 到班，血壓 128/76 mmHg，照服員已記錄。\n10:20 L01 參與團體活動 15 分鐘，照服員另寫在活動表。\n12:05 L02 午餐約吃八成，紙本與系統均有相同紀錄。\n14:30 L01 再次量測，紀錄尚未填入數值。";
+const PHOTO_MAX_BYTES=1000000,PHOTO_INPUT_MAX_BYTES=25*1024*1024;
 const safeImage=value=>typeof value==="string"&&value.length<=1500000&&/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(value);
 function canImportSources(){const p=rolePermissions();return p.create||p.review;}
 function sourceAttachmentHtml(raw){
-  return (raw.fileName?'<p>原始檔案：'+escapeHtml(raw.fileName)+'</p>':"")+
+  return (raw.captureMode==="camera"?'<p>取得方式：手機相機／拍照入口</p>':"")+(raw.imageTransformed?'<p>照片於裝置端縮圖或轉為 JPEG；非原檔位元組，來源畫面留存。</p>':"")+(raw.fileName?'<p>原始檔案：'+escapeHtml(raw.fileName)+'</p>':"")+
     (raw.reviewedText&&raw.reviewedText!==raw.text?'<p class="source-text">人工校正辨識稿：'+escapeHtml(raw.reviewedText)+'</p>':"")+
     (safeImage(raw.originalImage)?'<details class="source-attachment"><summary>檢視原始紙本照片</summary><img alt="原始紙本紀錄" loading="lazy" src="'+raw.originalImage+'"></details>':"");
 }
@@ -321,7 +322,7 @@ function prepareImport(input){
   if(!text.trim()&&!reviewedText.trim()&&!safeImage(input.originalImage))throw Error("請提供原始文字或照片。");
   if(text.length>30000||reviewedText.length>30000)throw Error("文字過長，請拆分為較小的原始文件。");
   if(input.originalImage&&!safeImage(input.originalImage))throw Error("照片格式或大小不支援。");
-  const entry={id:uid("RAW"),date:input.date,source:input.source,text,reviewedText:reviewedText.trim()?reviewedText:null,originalImage:input.originalImage||null,fileName:String(input.fileName||"").slice(0,200),method:input.method||"text",enteredBy:state.currentStaffId,enteredAt:new Date().toISOString()};
+  const entry={id:uid("RAW"),date:input.date,source:input.source,text,reviewedText:reviewedText.trim()?reviewedText:null,originalImage:input.originalImage||null,fileName:String(input.fileName||"").slice(0,200),method:input.method||"text",captureMode:input.captureMode==="camera"?"camera":input.captureMode==="gallery"?"gallery":null,imageTransformed:input.imageTransformed===true,originalPhotoBytes:Number.isSafeInteger(input.originalPhotoBytes)&&input.originalPhotoBytes>0?input.originalPhotoBytes:null,enteredBy:state.currentStaffId,enteredAt:new Date().toISOString()};
   const already=state.rawSources.find(e=>e.source===entry.source&&e.date===entry.date&&((entry.originalImage&&entry.originalImage===e.originalImage)||(!entry.originalImage&&!e.originalImage&&entry.text.trim()&&entry.text===e.text&&(entry.fileName||"")===(e.fileName||""))));
   if(already)throw Error("此日期及來源的相同原始文件已匯入（"+already.id+"）；請查看既有紀錄，無須重新登打。");
   const result=CareCore.parseDocument(entry,state.residents.map(r=>r.id));
@@ -343,20 +344,20 @@ function commitPreparedImport(prepared){
 }
 let importStep=1;
 function setImportStep(step){importStep=step;for(let i=1;i<=3;i++)byId("importStep"+i).hidden=i!==step;all("[data-import-step]").forEach(el=>el.classList.toggle("active",Number(el.dataset.importStep)===step));}
-let importImageData=null,importFileName="",importMethod="text",importPrepared=null,importStamp="",importFrame=null,importToken=null,importTimer=null,importGeneration=0;
-function importInput(){return {date:byId("importDate").value,source:byId("importSource").value,text:byId("importText").value,reviewedText:byId("importCorrected").value,originalImage:importImageData,fileName:importFileName,method:importMethod};}
+let importImageData=null,importFileName="",importMethod="text",importPrepared=null,importStamp="",importFrame=null,importToken=null,importTimer=null,importGeneration=0,importCaptureMode=null,importImageTransformed=false,importOriginalPhotoBytes=null,importBusy=false;
+function importInput(){return {date:byId("importDate").value,source:byId("importSource").value,text:byId("importText").value,reviewedText:byId("importCorrected").value,originalImage:importImageData,fileName:importFileName,method:importMethod,captureMode:importCaptureMode,imageTransformed:importImageTransformed,originalPhotoBytes:importOriginalPhotoBytes};}
 function invalidateImport(){
   if(importStep===3)setImportStep(2);importPrepared=null;importStamp="";byId("importPreview").innerHTML="";byId("importChecked").checked=false;byId("commitImport").disabled=true;
 }
 function stopOcr(){
   if(importTimer)clearTimeout(importTimer);importTimer=null;
   if(importFrame)importFrame.remove();importFrame=null;importToken=null;
-  byId("performOcr").disabled=!importImageData;byId("previewImport").disabled=false;
+  byId("performOcr").disabled=!importImageData||importBusy;byId("previewImport").disabled=importBusy;byId("cancelOcr").hidden=true;
 }
 function resetImport(){
-  importGeneration++;stopOcr();invalidateImport();setImportStep(1);importFileName="";importImageData=null;importMethod="text";
-  byId("importFile").value="";byId("importText").value="";byId("importText").readOnly=false;byId("importCorrected").value="";
-  byId("importImage").hidden=true;byId("importImage").removeAttribute?.("src");byId("performOcr").disabled=true;byId("importStatus").textContent="";
+  importGeneration++;importBusy=false;stopOcr();invalidateImport();setImportStep(1);importFileName="";importImageData=null;importMethod="text";importCaptureMode=null;importImageTransformed=false;importOriginalPhotoBytes=null;
+  for(const id of ["importFile","importCamera","importRetake"])byId(id).value="";byId("importNext").disabled=false;byId("loadContestExample").disabled=false;byId("importText").value="";byId("importText").readOnly=false;byId("importCorrected").value="";
+  byId("capturePreview").hidden=true;byId("importImage").hidden=true;byId("importImageInfo").textContent="";byId("importImage").removeAttribute?.("src");byId("performOcr").disabled=true;byId("importStatus").textContent="";
 }
 function openImportDialog(){
   if(!canImportSources())return;
@@ -364,33 +365,74 @@ function openImportDialog(){
   byId("importSource").value="paper";setImportStep(1);byId("importDialog").classList.remove("hidden");
 }
 function closeImportDialog(force=false){if(!force&&(importImageData||byId("importText").value.trim()||byId("importCorrected").value.trim())&&!confirm("匯入資料尚未保存，確定放棄？"))return;resetImport();byId("importDialog").classList.add("hidden");}
-async function chooseImportFile(){
-  const file=byId("importFile").files?.[0];if(!file)return;
-  resetImport();const generation=importGeneration;
-  if(file.size>1000000){byId("importStatus").textContent="檔案超過 1 MB。為保留原始資料及避免本機儲存空間不足，請選擇較小的模擬檔。";return;}
+function readPhotoUrl(file){
+  return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(Error("無法讀取照片。"));reader.readAsDataURL(file);});
+}
+function photoFile(file){return ["image/jpeg","image/jpg","image/png","image/webp","image/heic","image/heif"].includes(file?.type)||(!file?.type||file.type==="application/octet-stream")&&/\.(jpe?g|png|webp|heic|heif)$/i.test(file?.name||"");}
+async function preparePhoto(file){
+  if(!photoFile(file)||!file.size||file.size>PHOTO_INPUT_MAX_BYTES)throw Error("照片格式不支援、檔案空白或超過 25 MB，請重新拍攝。");
+  // Preserve the exact supported original whenever possible. Phone photos commonly exceed the local-storage size budget.
+  if(file.size<=PHOTO_MAX_BYTES&&["image/jpeg","image/png","image/webp"].includes(file.type)){
+    const data=await readPhotoUrl(file);
+    if(safeImage(data))return {data,transformed:false,originalBytes:file.size};
+  }
+  const url=URL.createObjectURL(file);
   try{
-    if(["image/jpeg","image/png","image/webp"].includes(file.type)){
-      const data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(file);});
-      if(generation!==importGeneration)return;
-      if(!safeImage(data))throw Error("無法讀取支援的圖片。");
-      importImageData=data;importFileName=file.name;importMethod="image";
-      byId("importImage").src=data;byId("importImage").hidden=false;byId("performOcr").disabled=false;
-      byId("importStatus").textContent="原始照片 "+file.name+" 已載入，可執行 OCR 或人工校正文字。";setImportStep(2);
-    }else if(/\.(txt|csv)$/i.test(file.name)||["text/plain","text/csv"].includes(file.type)){
-      const data=await file.text();if(generation!==importGeneration)return;
+    const image=await new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>resolve(img);img.onerror=()=>reject(Error("此裝置無法解碼照片。請改用 JPG／PNG，或重新拍照。"));img.src=url;});
+    const w=image.naturalWidth,h=image.naturalHeight;if(!w||!h)throw Error("無法取得照片尺寸。");
+    const canvas=document.createElement("canvas"),ctx=canvas.getContext("2d",{alpha:false});if(!ctx)throw Error("裝置不支援照片縮圖。");
+    const long=Math.max(w,h);let scale=Math.min(1,2800/long);
+    // Only resize/compress, never crop or edit document contents.
+    for(let attempt=0;attempt<5;attempt++){
+      canvas.width=Math.max(1,Math.round(w*scale));canvas.height=Math.max(1,Math.round(h*scale));
+      ctx.fillStyle="#fff";ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(image,0,0,canvas.width,canvas.height);
+      for(const quality of [.92,.84,.76,.68]){
+        const data=canvas.toDataURL("image/jpeg",quality);
+        if(safeImage(data)&&data.length<=Math.ceil(PHOTO_MAX_BYTES/3)*4+32){canvas.width=1;canvas.height=1;return {data,transformed:true,originalBytes:file.size};}
+      }
+      scale*=.8;
+    }
+    canvas.width=1;canvas.height=1;throw Error("照片縮圖後仍過大，請拍攝單張紙本或選擇較小照片。");
+  }finally{URL.revokeObjectURL(url);}
+}
+function setImportBusy(busy){
+  importBusy=busy;
+  byId("importNext").disabled=busy;byId("loadContestExample").disabled=busy;
+  byId("previewImport").disabled=busy||!!importFrame;byId("performOcr").disabled=busy||!!importFrame||!importImageData;
+}
+async function chooseImportFile(mode="gallery",inputId="importFile"){
+  if(!canImportSources())return;
+  const input=byId(inputId),file=input.files?.[0];if(!file)return;input.value="";
+  if(!CareCore.validDate(byId("importDate").value)){byId("importStatus").textContent="請先選擇原始照護日期。";return;}
+  if((importImageData||byId("importText").value.trim()||byId("importCorrected").value.trim())&&!confirm("選擇新來源會替換尚未保存的照片及校正文字。確定繼續？"))return;
+  // Keep the current source until the new file has been read successfully.
+  const generation=++importGeneration;stopOcr();setImportBusy(true);
+  byId("importStatus").textContent=photoFile(file)?"正在讀取照片，必要時在此裝置縮圖…":"正在讀取檔案…";
+  try{
+    if(photoFile(file)){
+      const image=await preparePhoto(file);if(generation!==importGeneration||!canImportSources())return;
+      resetImport();importImageData=image.data;importFileName=file.name||"camera-photo.jpg";importMethod="image";importCaptureMode=mode==="camera"?"camera":"gallery";importImageTransformed=image.transformed;importOriginalPhotoBytes=image.originalBytes;
+      byId("importImage").src=image.data;byId("importImage").hidden=false;byId("capturePreview").hidden=false;
+      byId("importImageInfo").textContent=image.transformed?"已在本機縮圖／轉為 JPEG 保存，請確認文字清晰；不保留原始檔案位元組。":"照片以原檔內容保存。";
+      byId("performOcr").disabled=false;setImportStep(2);
+      byId("importStatus").textContent="來源照片已載入。請核對照片及辨識文字。";
+      if(mode==="camera")beginOcr(true);
+    }else if(mode!=="camera"&&(/\.(txt|csv)$/i.test(file.name)||["text/plain","text/csv"].includes(file.type))){
+      if(file.size>1000000)throw Error("文字檔超過 1 MB，請分檔匯入。");
+      const data=await file.text();if(generation!==importGeneration||!canImportSources())return;
       if(data.length>30000)throw Error("文字超過 30,000 字元，請分檔匯入。");
-      importFileName=file.name;importMethod="file";byId("importText").value=data;byId("importText").readOnly=true;
+      resetImport();importFileName=file.name;importMethod="file";byId("importText").value=data;byId("importText").readOnly=true;
       byId("importStatus").textContent="已載入原始文件 "+file.name+"；可在下方校正稿修正，不覆寫原文。";setImportStep(2);
     }else throw Error("請選擇支援的圖片或 UTF-8 文字檔。");
-  }catch(e){if(generation===importGeneration)byId("importStatus").textContent=String(e.message||e);}
+  }catch(e){if(generation===importGeneration){setImportBusy(false);byId("importStatus").textContent=String(e.message||e);}}
 }
-function beginOcr(){
-  if(!canImportSources()||!importImageData||importFrame)return;
-  if(!confirm("請確認這是模擬資料。OCR 需要從公開 CDN 下載程式及語言模型，選定影像在隔離頁面辨識。是否繼續？"))return;
-  invalidateImport();byId("performOcr").disabled=true;byId("previewImport").disabled=true;
+function beginOcr(captureAuthorized=false){
+  if(!canImportSources()||!importImageData||importFrame||importBusy)return;
+  if(captureAuthorized!==true&&!confirm("請確認這是模擬資料。OCR 需要從公開 CDN 下載程式及語言模型，選定影像在隔離頁面辨識。是否繼續？"))return;
+  invalidateImport();byId("performOcr").disabled=true;byId("previewImport").disabled=true;byId("cancelOcr").hidden=false;
   byId("importStatus").textContent="正在載入 OCR 程式及繁體中文模型…";
   const iframe=document.createElement("iframe");iframe.hidden=true;iframe.setAttribute("sandbox","allow-scripts");iframe.title="隔離的本機 OCR";importToken=uid("OCR");importFrame=iframe;
-  iframe.onload=()=>iframe.contentWindow?.postMessage({channel:"care-flow-ocr",token:importToken,image:importImageData},"*");
+  const token=importToken,image=importImageData;iframe.onload=()=>{if(importFrame===iframe&&importToken===token)iframe.contentWindow?.postMessage({channel:"care-flow-ocr",token,image},"*");};
   iframe.src="ocr-worker.html?v=competition-20261220";document.body.append(iframe);
   importTimer=setTimeout(()=>{stopOcr();byId("importStatus").textContent="OCR 載入或辨識逾時。原始照片仍在，可填人工校正稿再送覆核。";},180000);
 }
@@ -406,6 +448,7 @@ function handleOcrMessage(event){
   }else if(data.type==="error"){stopOcr();byId("importStatus").textContent="OCR 無法完成："+String(data.data).slice(0,200)+"。可保留照片並填寫人工校正稿。";}
 }
 function renderImportPreview(){
+  if(importBusy||importFrame)return;
   invalidateImport();
   try{
     const input=importInput();importPrepared=prepareImport(input);importStamp=JSON.stringify(input);
@@ -442,7 +485,7 @@ function navigate(viewId, skipDraft=false) {
 function renderStaffIdentity() { const staff = currentStaff(); byId("staffIdentityName").textContent = staff.name; byId("staffIdentityRole").textContent = staff.role; }
 function renderLoginOptions() { byId("loginOptions").innerHTML = state.staff.map(person => `<button class="login-option" data-login-gate="${person.id}"><span class="login-avatar">${escapeHtml(person.name.charAt(0))}</span><span><b>${escapeHtml(person.name)}</b><small>${escapeHtml(person.role)}</small></span><i>→</i></button>`).join(""); all("[data-login-gate]").forEach(button => button.addEventListener("click", () => signInAs(button.dataset.loginGate, "登入成功，已在此裝置記住您的身分。"))); }
 function renderLoginGate() { renderLoginOptions(); byId("loginGate").classList.toggle("hidden", state.signedIn); document.body.classList.toggle("login-required", !state.signedIn); }
-function signInAs(id,message="已切換示範身分。"){if(!state.staff.some(r=>r.id===id))return;closeBatchDialog(true);if(state.signedIn&&document.querySelector("#record.view.active"))saveStructuredDraft();state.currentStaffId=id;state.signedIn=true;for(const key of ["attendanceDisclosure","progressDisclosure","statisticsDisclosure"])byId(key).open=false;entryExpanded=new Set();reviewMineOnly=false;state.recordDate=todayKey();selectedReportVersion=null;saveState();navigate("dashboard",true);renderLoginGate();showToast(message);applyQrDeepLink();}
+function signInAs(id,message="已切換示範身分。"){if(!state.staff.some(r=>r.id===id))return;closeBatchDialog(true);closeImportDialog(true);if(state.signedIn&&document.querySelector("#record.view.active"))saveStructuredDraft();state.currentStaffId=id;state.signedIn=true;for(const key of ["attendanceDisclosure","progressDisclosure","statisticsDisclosure"])byId(key).open=false;entryExpanded=new Set();reviewMineOnly=false;state.recordDate=todayKey();selectedReportVersion=null;saveState();navigate("dashboard",true);renderLoginGate();showToast(message);applyQrDeepLink();}
 function signOut(){closeBatchDialog(true);closeImportDialog(true);closeQrScanner();if(document.querySelector("#record.view.active"))saveStructuredDraft();state.signedIn=false;saveState();renderLoginGate();showToast("已登出此裝置，請重新選擇登入身分。");}
 
 function renderOutstandingResidents() {
@@ -1283,10 +1326,11 @@ byId("openBatch").onclick=openBatchDialog;byId("dashboardBatch").onclick=openBat
 byId("batchCategory").onchange=()=>{const hasValues=all("#batchRows input,#batchRows select,#batchShared input,#batchShared select").some(el=>el.type==="checkbox"?el.checked:Boolean(el.value));if(hasValues&&!confirm("切換紀錄類型會清除尚未保存的多人欄位，確定切換？")){byId("batchCategory").value=batchCategoryCurrent;return;}batchDirty=true;renderBatchRows();};byId("batchForm").oninput=()=>{batchDirty=true;invalidateBatch();};byId("batchForm").onchange=()=>{batchDirty=true;invalidateBatch();};
 byId("batchForm").onsubmit=renderBatchPreview;byId("batchChecked").onchange=()=>{byId("commitBatch").disabled=!batchPrepared||!byId("batchChecked").checked;};byId("commitBatch").onclick=submitBatch;
 byId("openImport").onclick=openImportDialog;byId("openImportReview").onclick=openImportDialog;byId("closeImport").onclick=()=>closeImportDialog();
-byId("importFile").onchange=chooseImportFile;byId("performOcr").onclick=beginOcr;
+byId("importFile").onchange=()=>chooseImportFile("gallery","importFile");byId("importCamera").onchange=()=>chooseImportFile("camera","importCamera");byId("importRetake").onchange=()=>chooseImportFile("camera","importRetake");
+byId("performOcr").onclick=()=>beginOcr();byId("cancelOcr").onclick=()=>{stopOcr();byId("importStatus").textContent="已停止辨識，照片仍保留。可以重新辨識或人工校正。";};
 byId("loadContestExample").onclick=()=>{if((importImageData||byId("importText").value.trim()||byId("importCorrected").value.trim())&&!confirm("載入案例會替換未保存來源，確定繼續？"))return;resetImport();byId("importText").value=CONTEST_TEXT;setImportStep(2);};
-byId("importNext").onclick=()=>{if(!CareCore.validDate(byId("importDate").value))return showToast("請選擇原始照護日期。");setImportStep(2);};
-byId("importBackSource").onclick=()=>{stopOcr();setImportStep(1);};byId("importBackText").onclick=()=>{invalidateImport();setImportStep(2);};
+byId("importNext").onclick=()=>{if(importBusy)return;if(!CareCore.validDate(byId("importDate").value))return showToast("請選擇原始照護日期。");setImportStep(2);};
+byId("importBackSource").onclick=()=>{importGeneration++;setImportBusy(false);stopOcr();setImportStep(1);};byId("importBackText").onclick=()=>{invalidateImport();setImportStep(2);};
 byId("previewImport").onclick=renderImportPreview;byId("commitImport").onclick=submitImport;
 for(const id of ["importDate","importSource","importText","importCorrected"]){byId(id).oninput=invalidateImport;byId(id).onchange=invalidateImport;}
 byId("importChecked").onchange=()=>{byId("commitImport").disabled=!importPrepared||!byId("importChecked").checked;};

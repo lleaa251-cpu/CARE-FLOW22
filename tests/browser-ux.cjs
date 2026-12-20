@@ -127,6 +127,58 @@ const server=http.createServer((req,res)=>{
     const layout=await page.evaluate(()=>({viewport:innerWidth,doc:document.documentElement.scrollWidth,footer:document.querySelector(".paper-entry-footer").getBoundingClientRect().toJSON()}));
     assert.ok(layout.doc<=layout.viewport+1,JSON.stringify(layout));assert.ok(layout.footer.bottom<=844&&layout.footer.top>=0,JSON.stringify(layout));
     assert.deepEqual(errors,[]);
+    const cameraPage=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+    await cameraPage.route("https://fonts.googleapis.com/**",r=>r.abort());
+    await cameraPage.goto(base);await cameraPage.locator("[data-login-gate=S01]").click();
+    await cameraPage.locator('.mobile-nav-item[data-view=record]').click();
+    await cameraPage.locator("#openImport").click();
+    assert.equal(await cameraPage.locator("#importCamera").getAttribute("capture"),"environment");
+    assert.equal(await cameraPage.locator("#captureHelp").isVisible(),true);
+    const measured=await cameraPage.evaluate(()=>({width:innerWidth,doc:document.documentElement.scrollWidth,button:document.querySelector(".capture-primary").getBoundingClientRect().toJSON()}));
+    assert.ok(measured.doc<=measured.width+1,JSON.stringify(measured));assert.ok(measured.button.width>200);
+    const imageBase64=await cameraPage.evaluate(()=>{
+      const canvas=document.createElement("canvas");canvas.width=1400;canvas.height=1100;
+      const ctx=canvas.getContext("2d"), pixels=ctx.createImageData(1400,1100);let rand=123456;
+      for(let i=0;i<pixels.data.length;i+=4){rand=(Math.imul(rand,1664525)+1013904223)>>>0;pixels.data[i]=rand&255;pixels.data[i+1]=(rand>>>8)&255;pixels.data[i+2]=(rand>>>16)&255;pixels.data[i+3]=255;}
+      ctx.putImageData(pixels,0,0);ctx.fillStyle="white";ctx.fillRect(50,50,1300,250);ctx.fillStyle="black";ctx.font="64px Arial";ctx.fillText("L01 09:10 128/76",90,170);return canvas.toDataURL("image/png").split(",")[1];
+    });
+    const buffer=Buffer.from(imageBase64,"base64");assert.ok(buffer.length>1000000);
+    // The deterministic fixture tests the camera -> OCR messaging -> review workflow without CDN availability.
+    const fixture="<!doctype html><meta charset=\"utf-8\"><script>addEventListener('message',e=>{if(e.data.channel==='care-flow-ocr')parent.postMessage({channel:e.data.channel,token:e.data.token,type:'done',data:'09:10 L01 血壓 128/76'},'*')})</script>";
+    await cameraPage.route("**/ocr-worker.html?*",r=>r.fulfill({contentType:"text/html; charset=utf-8",body:fixture}));
+    await cameraPage.locator("#importDate").fill("2026-12-18");
+    await cameraPage.locator("#importCamera").setInputFiles({name:"phone-photo.png",mimeType:"image/png",buffer});
+    await cameraPage.waitForFunction(()=>document.querySelector("#importText").value.includes("128/76"));
+    assert.ok(await cameraPage.locator("#importImage").isVisible());
+    const sourcePhoto=await cameraPage.locator("#importImage").getAttribute("src");assert.match(sourcePhoto,/^data:image\/jpeg;base64,/);assert.ok(sourcePhoto.length<1500000);
+    assert.match(await cameraPage.locator("#importImageInfo").innerText(),/縮圖/);
+    await cameraPage.locator("#previewImport").click();
+    try{await cameraPage.locator("#importStep3").waitFor({state:"visible",timeout:5000});}
+    catch(e){console.log("CAMERA PREVIEW DIAGNOSTIC",await cameraPage.evaluate(()=>({status:document.querySelector("#importStatus").textContent,date:document.querySelector("#importDate").value,source:document.querySelector("#importSource").value,text:document.querySelector("#importText").value,corrected:document.querySelector("#importCorrected").value,disabled:document.querySelector("#previewImport").disabled,step:[1,2,3].map(i=>document.querySelector("#importStep"+i).hidden)})));throw e;}
+    assert.equal(await cameraPage.locator("#importPreview tbody tr").count(),1,await cameraPage.locator("#importPreview").innerText());
+    assert.match(await cameraPage.locator("#importPreview").innerText(),/128.*76/);
+    await cameraPage.locator("#importChecked").check();await cameraPage.locator("#commitImport").click();
+    const cameraSaved=await cameraPage.evaluate(()=>JSON.parse(localStorage.getItem("care-flow-demo-state-v5")));
+    assert.ok(cameraSaved.rawSources.some(e=>e.captureMode==="camera"&&e.originalImage===sourcePhoto&&e.imageTransformed===true&&e.method==="ocr"));
+    assert.ok(cameraSaved.records.some(r=>r.date==="2026-12-18"&&r.status==="pending"&&r.values.systolic==="128"));
+    await cameraPage.close();
+    if(process.env.LIVE_OCR==="1"){
+      const live=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+      await live.route("https://fonts.googleapis.com/**",r=>r.abort());
+      live.on("console",m=>{if(m.type()==="error")console.log("OCR browser:",m.text().slice(0,350))});
+      live.on("requestfailed",req=>{if(req.url().includes("jsdelivr"))console.log("OCR network:",req.failure()?.errorText,req.url())});
+      await live.goto(base);await live.locator("[data-login-gate=S01]").click();await live.locator('.mobile-nav-item[data-view=record]').click();await live.locator("#openImport").click();
+      const clean=await live.evaluate(()=>{const c=document.createElement("canvas");c.width=1300;c.height=350;const x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);x.fillStyle="#000";x.font="80px Arial";x.fillText("L01 09:10 128/76 mmHg",45,170);return c.toDataURL("image/png").split(",")[1]});
+      await live.locator("#importCamera").setInputFiles({name:"printed-test.png",mimeType:"image/png",buffer:Buffer.from(clean,"base64")});
+      try{
+        await live.waitForFunction(()=>/辨識完成|未辨識出文字|OCR 無法完成|逾時/.test(document.querySelector("#importStatus").textContent),null,{timeout:190000});
+        const status=await live.locator("#importStatus").innerText(),recognized=await live.locator("#importText").inputValue();
+        console.log("LIVE OCR RESULT:",status,recognized.trim().slice(0,150));
+        assert.match(recognized.replace(/\s/g,""),/128\/76/);
+        console.log("PASS: real browser OCR recognized printed blood pressure 128/76");
+      }finally{await live.close();}
+    }
+    console.log("PASS: native camera control, mobile camera layout, oversized photo compression, simulated OCR messaging, manual review and photo provenance");
     console.log("PASS: four role workbenches, 3-column mobile layout, desktop/mobile layout, preserved record/drafts, multi-resident save, five contest candidates, review permissions, report views");
   }finally{if(browser)await browser.close();server.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

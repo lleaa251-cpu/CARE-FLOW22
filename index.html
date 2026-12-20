@@ -7,8 +7,8 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700&family=Nunito+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="styles.css?v=ux4-20261221" />
-    <link rel="stylesheet" href="ux.css?v=ux4-20261221" />
+    <link rel="stylesheet" href="styles.css?v=camera-20261221" />
+    <link rel="stylesheet" href="ux.css?v=camera-20261221" />
   </head>
   <body>
     <div class="app-shell">
@@ -86,7 +86,7 @@
                 </div>
                 <details class="entry-qr-detail"><summary>長者 QR Code</summary><div class="paper-qr-box" id="entryQr"></div></details>
               </div>
-              <div class="paper-import-toolbar"><button type="button" class="secondary-button" id="openImport">匯入既有紀錄／紙本辨識</button><span class="entry-draft-label" id="entryDraftStatus" role="status">草稿依長者、日期及登錄人員保存</span></div>
+              <div class="paper-import-toolbar"><button type="button" class="secondary-button" id="openImport">拍照辨識／匯入紀錄</button><span class="entry-draft-label" id="entryDraftStatus" role="status">草稿依長者、日期及登錄人員保存</span></div>
               <details class="entry-history" id="todayEntrySummary"></details>
               <p class="paper-instruction">請填實際時間與內容；空白列不送出，僅有時間的列會保留為待補資料。</p><div class="entry-section-toolbar"><b>照護項目</b><button class="text-button" id="toggleEntrySections" type="button">全部展開</button></div>
               <p id="entryPreflight" class="status-reason preflight-text" role="status" hidden></p>
@@ -135,18 +135,22 @@
     </div>
     <div class="qr-dialog-backdrop hidden" id="importDialog" role="dialog" aria-modal="true" aria-labelledby="importTitle">
       <section class="qr-dialog panel import-dialog">
-        <div class="panel-heading"><h3 id="importTitle">匯入既有紀錄／紙本辨識</h3><button class="text-button" id="closeImport" type="button">關閉</button></div>
-        <p>僅使用模擬資料。原始來源保留，辨識結果須人工覆核。</p>
+        <div class="panel-heading"><h3 id="importTitle">拍照辨識／匯入紀錄</h3><button class="text-button" id="closeImport" type="button">關閉</button></div>
+        <p>僅使用模擬資料。來源照片與辨識原文保留，辨識結果須人工覆核。</p>
         <ol class="wizard-progress" id="importProgress" aria-label="匯入步驟"><li data-import-step="1">1　選擇來源</li><li data-import-step="2">2　辨識與校正</li><li data-import-step="3">3　核對並送出</li></ol>
         <p id="importStatus" role="status" class="status-reason" aria-live="polite"></p>
         <section id="importStep1">
         <div class="import-grid"><label>原始照護日期<input type="date" id="importDate" required /></label><label>來源<select id="importSource"><option value="paper">紙本紀錄</option><option value="system">既有系統</option><option value="activity">活動表</option><option value="voice">語音轉文字</option></select></label></div>
-        <label class="import-file">選擇 JPG／PNG／WebP 照片或 TXT／CSV（UTF-8，最多 1 MB）<input type="file" id="importFile" accept="image/jpeg,image/png,image/webp,.txt,.csv,text/plain,text/csv" /></label>
-        <button class="secondary-button" id="loadContestExample" type="button">載入競賽四案例文字</button>
-        <div class="wizard-actions"><button class="primary-button" id="importNext" type="button">下一步：辨識或貼上文字</button></div></section>
-        <section id="importStep2" hidden><img id="importImage" class="import-image" alt="待辨識原始紙本照片" hidden />
-        <div class="import-buttons"><button class="secondary-button" id="performOcr" type="button" disabled>本機 OCR 繁中／英文辨識</button></div>
-        <p class="panel-note">OCR 首次需連網下載開源辨識程式及模型，在隔離的瀏覽器頁面處理影像；無法下載時可使用原文或 UTF-8 文字檔。</p>
+        <div class="capture-options">
+          <label class="capture-action capture-primary"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 5l1.5-2h5L16 5h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h4Z"/><circle cx="12" cy="13" r="4"/></svg><strong>開啟相機拍照辨識</strong><small>手機後置相機・拍照後自動辨識</small><input type="file" id="importCamera" accept="image/*" capture="environment" aria-label="開啟相機拍照辨識" aria-describedby="captureHelp"/></label>
+          <label class="capture-action capture-secondary"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8" cy="8" r="1.5"/><path d="m3 16 5-5 4 4 3-3 6 6"/></svg><strong>選擇相簿／檔案</strong><small>照片、TXT／CSV（文字檔最多 1 MB）</small><input type="file" id="importFile" accept="image/*,.txt,.csv,text/plain,text/csv" aria-label="選擇相簿或檔案"/></label>
+        </div>
+        <p class="capture-help" id="captureHelp">僅供模擬資料。請將紙本置於明亮處、拍攝完整且清晰的文字。手機照片最多 25 MB，超過本機保存上限時會縮圖；OCR 需連網下載辨識資源，影像在瀏覽器處理。不支援直接拍照的裝置將開啟檔案選擇器。</p>
+        <div class="wizard-actions capture-bottom"><button class="text-button" id="loadContestExample" type="button">載入競賽四案例文字</button><button class="secondary-button" id="importNext" type="button">改用文字輸入</button></div></section>
+        <section id="importStep2" hidden>
+        <div id="capturePreview" class="capture-preview" hidden><div class="capture-preview-heading"><strong>拍攝／來源照片</strong><label class="retake-camera">重新拍照<input type="file" id="importRetake" accept="image/*" capture="environment" aria-label="重新拍照"/></label></div><img id="importImage" class="import-image" alt="待辨識的紙本來源照片" hidden /><p class="capture-image-info" id="importImageInfo"></p></div>
+        <div class="import-buttons"><button class="secondary-button" id="performOcr" type="button" disabled>開始／重新辨識</button><button class="secondary-button" id="cancelOcr" type="button" hidden>停止辨識</button></div>
+        <p class="panel-note">辨識結果可能有錯誤或缺漏；請核對照片，必要時在人工校正稿修正。如果無法辨識，可直接人工校正，不會自動送出。</p>
         <label>原始文字（OCR／貼上／文字檔）<textarea id="importText" rows="5" maxlength="30000" placeholder="例如 09:10 L01 到班，血壓 128/76 mmHg"></textarea></label>
         <label>人工校正辨識稿（選填；原文不覆寫）<textarea id="importCorrected" rows="3" maxlength="30000" placeholder="辨識錯誤時在此校正"></textarea></label>
         <div class="wizard-actions"><button class="secondary-button" id="importBackSource" type="button">上一步</button><button class="primary-button" id="previewImport" type="button">擷取並檢查重複／缺漏</button></div></section>
@@ -169,7 +173,7 @@
     </div>
     <script src="care-qr.js?v=competition-20261220"></script>
     <script src="care-core.js?v=competition-20261220"></script>
-    <script src="app.js?v=ux4-20261221"></script>
+    <script src="app.js?v=camera-20261221"></script>
   </body>
 </html>
 

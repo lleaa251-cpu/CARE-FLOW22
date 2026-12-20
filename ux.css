@@ -288,3 +288,21 @@ body{line-height:1.6}
  .mobile-bottom-nav{box-shadow:none;border-top-color:#e3e6e4}
 }
 @media(max-width:350px){.workspace-quick-heading{align-items:flex-start;flex-wrap:wrap}.workspace-stat span{font-size:11px}.workspace-action{font-size:11px}}
+
+/* Camera-first paper capture, native mobile camera via the rear-facing capture input. */
+.capture-options{display:grid;grid-template-columns:1.2fr 1fr;gap:12px;margin:16px 0 10px}
+.import-dialog label.capture-action{position:relative;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:7px;padding:19px 12px;min-height:142px;margin:0;border:1px solid #dfe5e1;border-radius:12px;background:#fff;color:#35443d;cursor:pointer;line-height:1.4}
+.import-dialog label.capture-primary{background:#edf6f1;border:1.5px solid #83b4a2;color:#186653}
+.capture-action svg{height:31px;width:31px;flex:none}
+.capture-action strong{font-size:16px;font-weight:700}.capture-action small{font-size:12px;font-weight:400;color:#64736b}
+.capture-action input[type=file],.retake-camera input[type=file]{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:16px}
+.capture-action:focus-within,.retake-camera:focus-within{outline:3px solid #43b4a9;outline-offset:2px}
+.capture-action:hover{background:#f3f6f4}.import-dialog label.capture-primary:hover{background:#e2f1e8}
+.capture-help{font-size:12px;line-height:1.65;color:var(--muted);margin:10px 0 14px}
+.capture-bottom{justify-content:space-between;align-items:center;margin-top:12px}
+.capture-preview{border:1px solid var(--line);border-radius:10px;background:#f8f9f8;padding:10px;margin-bottom:10px}
+.capture-preview-heading{display:flex;justify-content:space-between;gap:10px;align-items:center;color:#424e46;font-size:14px}
+.import-dialog label.retake-camera{display:inline-flex;position:relative;overflow:hidden;align-items:center;justify-content:center;background:#fff;border:1px solid #d9dfdb;border-radius:7px;padding:8px 12px;margin:0;min-height:40px;color:#187a69;cursor:pointer}
+.capture-image-info{margin:5px 0 0;color:var(--muted);font-size:12px;line-height:1.5}
+.import-buttons{flex-wrap:wrap;gap:8px}.import-dialog #importStatus:not(:empty){padding:9px 11px;background:#f3f7f4;border-radius:7px;color:#41564c}
+@media(max-width:600px){.capture-options{grid-template-columns:1fr;gap:8px;margin:10px 0}.import-dialog label.capture-action{min-height:96px;padding:12px 10px;display:grid;grid-template-columns:46px 1fr;text-align:left;justify-items:start;gap:3px 8px}.capture-action svg{grid-row:1/3;justify-self:center}.capture-action strong{font-size:15px}.capture-action small{grid-column:2}.capture-bottom{flex-wrap:wrap;gap:9px}.capture-bottom>button{flex:1 1 auto}.import-dialog .import-grid{grid-template-columns:1fr 1fr;gap:8px}.import-dialog .import-grid label{min-width:0;font-size:12px}.import-dialog .import-grid select,.import-dialog .import-grid input{font-size:14px;min-width:0}.capture-preview .import-image{max-height:250px}}
