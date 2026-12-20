@@ -62,6 +62,14 @@
     return overlap > 0;
   }
   const duplicateCandidates = (candidate, pool) => pool.filter(r => equivalent(candidate, r));
+  // Candidates include conflicting same-minute values, but never silently merge.
+  const sameMoment = (a,b) => a && b && a.id!==b.id && a.residentId===b.residentId && a.category===b.category && a.date===b.date && validDate(a.date) && a.time===b.time && validTime(a.time);
+  const possibleDuplicates = (record,pool) => pool.filter(r=>sameMoment(record,r));
+  function nearbyEvents(record,pool) {
+    if(!validDate(record.date)||!validTime(record.time))return [];
+    const minutes=t=>Number(t.slice(0,2))*60+Number(t.slice(3));
+    return pool.filter(r=>r.id!==record.id&&r.residentId===record.residentId&&r.category===record.category&&r.date===record.date&&validTime(r.time)&&Math.abs(minutes(r.time)-minutes(record.time))>0&&Math.abs(minutes(r.time)-minutes(record.time))<=5);
+  }
   function primaryContains(primary, source) {
     return Object.entries(source.values||{}).every(([key,value])=>!known(value)||(
       known(primary.values?.[key])&&(text(primary.values[key])===text(value)||(numerical[key]&&Number.isFinite(Number(value))&&Number(primary.values[key])===Number(value)))
@@ -133,6 +141,30 @@
     }
     return {events,warnings};
   }
+  // Preserve each exact original line, even when normalizing a timestamp-first table for parsing.
+  function parseDocument(entry,residentIds) {
+    const events=[],warnings=[];
+    const lines=String(entry.reviewedText??entry.text??"").split(/\r?\n/);
+    for(let i=0;i<lines.length;i++){
+      const original=lines[i];if(!original.trim())continue;
+      let normalized=original.normalize("NFKC").replace(/([\u3400-\u9fff])\s+(?=[\u3400-\u9fff])/g,"$1");
+      if(!/\bL\d+\b/i.test(normalized)&&/^(?:時間|模擬原始紀錄|照護日期|長者編號)[\s,，|、\t]*(?:模擬原始紀錄|原始紀錄|內容|長者編號)?\s*$/.test(normalized.trim()))continue;
+      // Common exported table CSV: time, resident ID, description, with optional quoted cells.
+      normalized=normalized.replace(/^\s*"?(\d{1,2}\s*:\s*\d{1,2})"?\s*[,|]\s*"?(L\d+)"?\s*[,|]\s*"?(.*?)"?\s*$/i,(_,time,id,body)=>time+" "+id+" "+body.replace(/""/g,'"'));
+      if(!/\bL\d+\b/i.test(normalized)&&/^["\s]*(?:時間|照護時間)["\s,|]+(?:長者編號["\s,|]+)?(?:原始紀錄|模擬原始紀錄|內容|紀錄)["\s]*$/.test(normalized.trim()))continue;
+      normalized=normalized.replace(/^\s*(\d{1,2}\s*:\s*\d{1,2})[\s,，|、;；\t]+(L\d+)\b/i,(_,time,id)=>id.toUpperCase()+" "+time.replace(/\s/g,"")+" ");
+      const result=parseRaw({...entry,text:normalized},residentIds);
+      for(const e of result.events){
+        // The source line is not replaced by the normalized parsing copy.
+        e.sourceFragment=original;e.sourceLine=i+1;e.sourceOffset=null;
+        if(e.category==="meal"&&/(約|大約|大概)/.test(original))e.note="原文為約略攝取量，非精確測量。";
+        events.push(e);
+      }
+      if(result.warnings.length)warnings.push(...result.warnings.map(w=>"第 "+(i+1)+" 行："+w));
+    }
+    if(!events.length)warnings.push("尚無可擷取事件，需人工配對或補登；原文保留。");
+    return {events,warnings:[...new Set(warnings)]};
+  }
   function effectiveRecords(records) {
     const byId = new Map(records.map(r => [r.id,r]));
     return records.filter(r => {
@@ -149,5 +181,5 @@
     }
     return {attended:attended.size,inCenter:[...last.values()].filter(Boolean).length};
   }
-  return {TZ, text, known, dateKey, clockTime, validDate,validTime,validation,equivalent,duplicateCandidates,primaryContains,parseRaw,normalizeTime,timeAt,effectiveRecords,actualAttendance};
+  return {TZ, text, known, dateKey, clockTime, validDate,validTime,validation,equivalent,duplicateCandidates,possibleDuplicates,nearbyEvents,primaryContains,parseRaw,parseDocument,normalizeTime,timeAt,effectiveRecords,actualAttendance};
 });

@@ -7,7 +7,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700&family=Nunito+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="styles.css?v=paper-20261220" />
+    <link rel="stylesheet" href="styles.css?v=competition-20261220" />
   </head>
   <body>
     <div class="app-shell">
@@ -72,7 +72,10 @@
                 </div>
                 <div class="paper-qr-box" id="entryQr"></div>
               </div>
-              <p class="paper-instruction">各項目填寫實際照護時間與內容；空白列不會儲存。可新增同類別多筆紀錄。</p>
+              <div class="paper-import-toolbar"><button type="button" class="secondary-button" id="openImport">匯入既有紀錄／紙本辨識</button><small>既有來源直接整理，不必重新登打。</small></div>
+              <details class="entry-history" id="todayEntrySummary"></details>
+              <p class="paper-instruction">各項目填寫實際照護時間與內容；完全空白列不會儲存，只有時間的列保留為待補資料。可新增同類別多筆紀錄。</p>
+              <p id="entryPreflight" class="status-reason preflight-text" role="status" hidden></p>
               <div id="dailyEntryFields"></div>
               <div class="paper-entry-footer"><div><p id="entrySavedCount" aria-live="polite"></p><label class="continue-entry"><input type="checkbox" id="continueEntry" /> 儲存後接續下一位長者</label></div><button class="save-button large" type="submit">整張表單儲存並送覆核</button></div>
             </form>
@@ -80,15 +83,15 @@
         </section>
 
         <section class="view" id="reviews">
-          <section class="view-heading"><div><p class="section-label">RECORD REVIEW</p><h3>紀錄管理與覆核</h3><p>檢視每筆原始紀錄、加入人工覆核附註並確認；原始輸入不會被直接覆寫。</p></div><span class="read-only-note">⌑ 修正以附註保存</span></section>
+          <section class="view-heading"><div><p class="section-label">RECORD REVIEW</p><h3>紀錄管理與覆核</h3><p>檢視每筆原始紀錄、加入人工覆核附註並確認；原始輸入不會被直接覆寫。</p></div><div><button class="secondary-button" type="button" id="openImportReview">匯入既有紀錄</button> <span class="read-only-note">⌑ 修正以附註保存</span></div></section>
           <section class="review-tools"><label>日期範圍<select id="reviewDateMode"><option value="date">指定日期</option><option value="unknown">日期待確認</option><option value="all">全部日期</option></select></label><label>照護日期<input type="date" id="reviewDatePicker" /></label><label>狀態篩選<select id="reviewFilter"><option value="all">全部紀錄</option><option value="pending">待人工確認</option><option value="needs_data">待補資料</option><option value="suspected_duplicate">疑似重複</option><option value="confirmed">確認完成</option></select></label><label>長者篩選<select id="reviewResidentFilter"><option value="all">全部長者</option></select></label><span id="reviewResultCount"></span></section>
           <div id="rawWarningQueue"></div><section class="review-management" id="reviewManagement"></section>
         </section>
 
         <section class="view" id="reports">
-          <section class="view-heading"><div><p class="section-label">REPORT CENTER</p><h3>個別報告與中心總報告</h3><p>兩種報告使用本機照護資料；目前為角色展示原型。</p></div><div class="report-actions"><button class="secondary-button" id="downloadReport">下載文字檔</button><button class="secondary-button" type="button" id="printReport">列印／另存 PDF</button><button class="primary-button" id="finalizeReport">建立正式確認版本</button></div></section>
+          <section class="view-heading"><div><p class="section-label">REPORT CENTER</p><h3>個別報告與中心總報告</h3><p>一次登錄，依用途產生日報、活動、交班及查核資料；目前為本機角色展示原型。</p></div><div class="report-actions"><button class="secondary-button" id="downloadReport">下載文字檔</button><button class="secondary-button" type="button" id="printReport">列印／另存 PDF</button><button class="primary-button" id="finalizeReport">建立正式確認版本</button></div></section>
           <section class="report-switches"><button class="report-switch active" data-report="individual"><span>♙</span><div><b>個別長者日報</b><small id="individualReportName">L01</small></div></button><button class="report-switch" data-report="center"><span>▦</span><div><b>中心每日總報告</b><small>全體長者彙整</small></div></button></section>
-          <div class="report-toolbar"><label>報告日期<input type="date" id="reportDatePicker" /></label><label id="reportResidentLabel">選擇長者<select id="reportResident"></select></label><label id="reportVersionLabel">報告版本<select id="reportVersionSelect"></select></label></div><section class="report-panel active" id="individualReport"><div class="report-version-bar" id="reportVersionBar"></div><article class="panel daily-report paper-sheet" id="dailyReport"></article></section>
+          <div class="report-toolbar"><label>報告日期<input type="date" id="reportDatePicker" /></label><label id="reportResidentLabel">選擇長者<select id="reportResident"></select></label><label id="reportPurposeLabel">報告用途<select id="reportPurpose"><option value="daily">每日照護紀錄表</option><option value="activity">活動參與紀錄</option><option value="handoff">交班摘要</option><option value="audit">行政查核來源表</option></select></label><label id="reportVersionLabel">報告版本<select id="reportVersionSelect"></select></label></div><section class="report-panel active" id="individualReport"><div class="report-version-bar" id="reportVersionBar"></div><article class="panel daily-report paper-sheet" id="dailyReport"></article></section>
           <section class="report-panel" id="centerReport"><article class="panel center-report"><div class="panel-heading"><div><p class="section-label">CENTER DAILY OVERVIEW</p><h3>中心每日總報告</h3></div><span class="status-chip confirmed">管理摘要</span></div><div class="center-stat-grid" id="centerStats"></div><div class="center-columns"><section><h4>各長者出席與紀錄</h4><div id="centerResidentRows"></div></section><section><h4>待確認與異常提醒</h4><div id="centerAlerts"></div></section></div><p class="privacy-note">⌑ 中心總報告只顯示統計與待處理事項；個別健康詳細資料須進入長者檔案後，依授權查看。</p></article></section>
         </section>
 
@@ -113,9 +116,27 @@
       <video id="qrVideo" playsinline muted hidden></video><p id="qrScanStatus" role="status"></p>
       </section>
     </div>
-    <script src="care-qr.js?v=paper-20261220"></script>
-    <script src="care-core.js?v=paper-20261220"></script>
-    <script src="app.js?v=paper-20261220"></script>
+    <div class="qr-dialog-backdrop hidden" id="importDialog" role="dialog" aria-modal="true" aria-labelledby="importTitle">
+      <section class="qr-dialog panel import-dialog">
+        <div class="panel-heading"><h3 id="importTitle">匯入既有紀錄／紙本辨識</h3><button class="text-button" id="closeImport" type="button">關閉</button></div>
+        <p>只使用模擬資料。照片、來源原文及人工修正保留於此瀏覽器；擷取內容一律待人工覆核，不會自行補值。</p>
+        <div class="import-grid"><label>原始照護日期<input type="date" id="importDate" required /></label><label>來源<select id="importSource"><option value="paper">紙本紀錄</option><option value="system">既有系統</option><option value="activity">活動表</option><option value="voice">語音轉文字</option></select></label></div>
+        <label class="import-file">選擇 JPG／PNG／WebP 照片或 TXT／CSV（UTF-8，最多 1 MB）<input type="file" id="importFile" accept="image/jpeg,image/png,image/webp,.txt,.csv,text/plain,text/csv" /></label>
+        <img id="importImage" class="import-image" alt="待辨識原始紙本照片" hidden />
+        <div class="import-buttons"><button class="secondary-button" id="performOcr" type="button" disabled>本機 OCR 繁中／英文辨識</button><button class="secondary-button" id="loadContestExample" type="button">載入競賽四案例文字</button></div>
+        <p class="panel-note">OCR 首次需連網下載開源辨識程式及模型，在隔離的瀏覽器頁面處理影像；無法下載時可使用原文或 UTF-8 文字檔。</p>
+        <p id="importStatus" role="status" class="status-reason" aria-live="polite"></p>
+        <label>原始文字（OCR／貼上／文字檔）<textarea id="importText" rows="5" maxlength="30000" placeholder="例如 09:10 L01 到班，血壓 128/76 mmHg"></textarea></label>
+        <label>人工校正辨識稿（選填；原文不覆寫）<textarea id="importCorrected" rows="3" maxlength="30000" placeholder="辨識錯誤時在此校正"></textarea></label>
+        <button class="primary-button" id="previewImport" type="button">擷取並檢查重複／缺漏</button>
+        <div id="importPreview" aria-live="polite"></div>
+        <label class="import-check"><input id="importChecked" type="checkbox" /> 已核對來源、日期及擷取預覽，同意保存並送人工覆核</label>
+        <button class="save-button" id="commitImport" type="button" disabled>保存原始資料與待覆核紀錄</button>
+      </section>
+    </div>
+    <script src="care-qr.js?v=competition-20261220"></script>
+    <script src="care-core.js?v=competition-20261220"></script>
+    <script src="app.js?v=competition-20261220"></script>
   </body>
 </html>
 
