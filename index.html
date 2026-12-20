@@ -7,7 +7,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700&family=Nunito+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="styles.css?v=phase1-integrated-20261220" />
+    <link rel="stylesheet" href="styles.css?v=paper-20261220" />
   </head>
   <body>
     <div class="app-shell">
@@ -61,18 +61,22 @@
         </section>
 
         <section class="view" id="record">
-          <section class="panel record-workspace"><form id="careRecordForm"><div class="record-top-row"><label>步驟 1｜搜尋或選擇長者<input id="recordResidentSearch" list="recordResidentOptions" placeholder="輸入長者編號或姓名" autocomplete="off" required /><datalist id="recordResidentOptions"></datalist><input type="hidden" id="recordResident" name="resident" required /></label><div class="logged-user"><span>自動帶入登錄人員</span><strong id="currentStaffName"></strong><small id="currentStaffRole"></small></div><label>實際照護日期<input type="date" id="recordDate" name="date" required /></label><label>實際照護時間<input type="time" id="recordTime" name="time" required /></label></div><section class="integrated-record-section" aria-label="步驟 2｜選擇並填寫照護項目">
-              <div class="integrated-record-heading"><h4>步驟 2｜選擇並填寫照護項目</h4><p>選擇照護類別，直接填寫同一區塊中的對應欄位。</p></div>
-              <div class="integrated-record-body">
-                <div class="category-area"><div class="category-grid" id="categoryGrid" role="group" aria-label="照護紀錄類別"></div></div>
-                <div class="integrated-fields">
-                  <div class="integrated-fields-heading"><h4 class="step-field-label" id="fieldStepTitle">生命徵象</h4><span class="integrated-fields-hint">未記錄項目請留白</span></div>
-                  <div class="dynamic-form" id="dynamicFields"></div>
-                  <div class="form-message" id="categoryMessage"></div>
-                  <button type="button" class="outline-button" id="restoreStructuredLegacy" hidden>復原舊版草稿</button>
+          <section class="panel paper-sheet entry-sheet">
+            <form id="careRecordForm">
+              <header class="paper-title"><p>CARE FLOW</p><h3>每日照護紀錄表</h3></header>
+              <div class="paper-identification">
+                <div class="paper-ident-fields">
+                  <label>步驟 1｜搜尋或選擇長者<div class="paper-search"><input id="recordResidentSearch" list="recordResidentOptions" placeholder="長者編號或姓名" autocomplete="off" required /><datalist id="recordResidentOptions"></datalist><button class="outline-button" id="openQrScan" type="button">掃描 QR</button></div><input type="hidden" id="recordResident" name="resident" /></label>
+                  <label>照護日期<input type="date" id="recordDate" name="date" required /></label>
+                  <div class="paper-staff"><span>登錄人員</span><strong id="currentStaffName"></strong><small id="currentStaffRole"></small></div>
                 </div>
+                <div class="paper-qr-box" id="entryQr"></div>
               </div>
-            </section><div class="record-actions"><div><p>步驟 3｜單筆保存後送人工確認。勾選連續新增時，系統保留登入身分與紀錄類別，並自動帶到下一位長者。</p><label class="continue-entry"><input type="checkbox" id="continueEntry" /> 連續新增下一位長者</label></div><button class="save-button large" type="submit">保存原始紀錄並送覆核</button></div></form></section>
+              <p class="paper-instruction">各項目填寫實際照護時間與內容；空白列不會儲存。可新增同類別多筆紀錄。</p>
+              <div id="dailyEntryFields"></div>
+              <div class="paper-entry-footer"><div><p id="entrySavedCount" aria-live="polite"></p><label class="continue-entry"><input type="checkbox" id="continueEntry" /> 儲存後接續下一位長者</label></div><button class="save-button large" type="submit">整張表單儲存並送覆核</button></div>
+            </form>
+          </section>
         </section>
 
         <section class="view" id="reviews">
@@ -82,9 +86,9 @@
         </section>
 
         <section class="view" id="reports">
-          <section class="view-heading"><div><p class="section-label">REPORT CENTER</p><h3>個別報告與中心總報告</h3><p>兩種報告使用本機照護資料；目前為角色展示原型。</p></div><div class="report-actions"><button class="secondary-button" id="downloadReport">↓ 下載工作草稿</button><button class="primary-button" id="finalizeReport">建立正式確認版本</button></div></section>
+          <section class="view-heading"><div><p class="section-label">REPORT CENTER</p><h3>個別報告與中心總報告</h3><p>兩種報告使用本機照護資料；目前為角色展示原型。</p></div><div class="report-actions"><button class="secondary-button" id="downloadReport">下載文字檔</button><button class="secondary-button" type="button" id="printReport">列印／另存 PDF</button><button class="primary-button" id="finalizeReport">建立正式確認版本</button></div></section>
           <section class="report-switches"><button class="report-switch active" data-report="individual"><span>♙</span><div><b>個別長者日報</b><small id="individualReportName">L01</small></div></button><button class="report-switch" data-report="center"><span>▦</span><div><b>中心每日總報告</b><small>全體長者彙整</small></div></button></section>
-          <div class="report-toolbar"><label>報告日期<input type="date" id="reportDatePicker" /></label><label id="reportResidentLabel">選擇長者<select id="reportResident"></select></label><label id="reportVersionLabel">報告版本<select id="reportVersionSelect"></select></label></div><section class="report-panel active" id="individualReport"><div class="report-version-bar" id="reportVersionBar"></div><article class="panel daily-report" id="dailyReport"></article></section>
+          <div class="report-toolbar"><label>報告日期<input type="date" id="reportDatePicker" /></label><label id="reportResidentLabel">選擇長者<select id="reportResident"></select></label><label id="reportVersionLabel">報告版本<select id="reportVersionSelect"></select></label></div><section class="report-panel active" id="individualReport"><div class="report-version-bar" id="reportVersionBar"></div><article class="panel daily-report paper-sheet" id="dailyReport"></article></section>
           <section class="report-panel" id="centerReport"><article class="panel center-report"><div class="panel-heading"><div><p class="section-label">CENTER DAILY OVERVIEW</p><h3>中心每日總報告</h3></div><span class="status-chip confirmed">管理摘要</span></div><div class="center-stat-grid" id="centerStats"></div><div class="center-columns"><section><h4>各長者出席與紀錄</h4><div id="centerResidentRows"></div></section><section><h4>待確認與異常提醒</h4><div id="centerAlerts"></div></section></div><p class="privacy-note">⌑ 中心總報告只顯示統計與待處理事項；個別健康詳細資料須進入長者檔案後，依授權查看。</p></article></section>
         </section>
 
@@ -101,8 +105,17 @@
     <div class="modal-backdrop hidden" id="modalBackdrop"><section class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><button class="modal-close" id="modalClose" aria-label="關閉">×</button><p class="section-label">SAFE RECORDING</p><h3 id="modalTitle">CARE FLOW 紀錄原則</h3><ol><li>每一筆原始紀錄都保存長者、時間與登錄人員。</li><li>AI 可整理、提示重複與缺漏，但不自行補寫或確認資料。</li><li>用藥的實際給藥與專業評估，須依機構規範由適當職責人員確認。</li><li>個別日報彙整真實紀錄；沒有資料時顯示「未記錄」。</li></ol></section></div>
     <div class="login-gate" id="loginGate" role="dialog" aria-modal="true" aria-labelledby="loginTitle"><section class="login-card"><div class="login-logo">＋</div><p class="section-label">CARE FLOW</p><h2 id="loginTitle">登入智慧照護紀錄</h2><p class="login-intro">請選擇本次使用身分。登入後，此裝置會記住您的身分，直到您主動登出。</p><p id="loginStorageNotice" class="status-reason" role="alert" hidden></p><button id="backupRecovery" class="secondary-button" hidden>下載原始資料備份</button><div class="login-options" id="loginOptions"></div><p class="login-note">展示原型使用示範帳號，資料僅保存在此瀏覽器。</p></section></div>
     <button class="floating-help" id="helpButton" aria-label="查看紀錄原則">?</button><div class="toast" id="toast" role="status" aria-live="polite"></div>
-    <script src="care-core.js?v=phase1-integrated-20261220"></script>
-    <script src="app.js?v=phase1-integrated-20261220"></script>
+    <div class="qr-dialog-backdrop hidden" id="qrScanner" role="dialog" aria-modal="true" aria-labelledby="qrScannerTitle">
+      <section class="qr-dialog panel"><div class="panel-heading"><h3 id="qrScannerTitle">掃描長者 QR Code</h3><button class="text-button" id="closeQrScan" type="button">關閉</button></div>
+      <p>可用手機相機掃描長者紙本上的固定 QR，也可在支援的瀏覽器內開相機、選擇 QR 圖片，或貼上掃碼結果。</p>
+      <form id="qrScanForm"><label>QR 連結或識別碼<input id="qrScanText" autocomplete="off" placeholder="貼上掃碼結果或使用掃碼槍" required /></label><button type="submit" class="save-button">帶入長者</button></form>
+      <div class="qr-scan-actions"><button class="secondary-button" id="startQrCamera" type="button">開啟相機</button><label class="secondary-button qr-image-label">選擇 QR 圖片<input type="file" id="qrImage" accept="image/*" /></label></div>
+      <video id="qrVideo" playsinline muted hidden></video><p id="qrScanStatus" role="status"></p>
+      </section>
+    </div>
+    <script src="care-qr.js?v=paper-20261220"></script>
+    <script src="care-core.js?v=paper-20261220"></script>
+    <script src="app.js?v=paper-20261220"></script>
   </body>
 </html>
 
