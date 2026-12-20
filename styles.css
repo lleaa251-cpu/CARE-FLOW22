@@ -74,3 +74,34 @@ main { min-width: 0; }.topbar { display: flex; justify-content: space-between; a
 }
 
 @media (max-width: 380px) { .topbar { flex-direction: column; }.operator-box { width: 100%; margin-left: 0; }.operator-box > div { flex: 1; }.metric-grid { grid-template-columns: 1fr; }.profile-plan-form > div, .plan-editor > div { grid-template-columns: 1fr; } }
+
+
+/* Phase 1: keep the existing visual identity, add space for date/version and validation controls. */
+[hidden] { display: none !important; }
+.storage-notice { margin: 14px 28px 0; padding: 12px 16px; border: 1px solid #e1a96a; border-radius: 8px; background: #fff7e7; color: #744817; font-size: 13px; overflow-wrap: anywhere; }
+.record-top-row { grid-template-columns: minmax(0, 1.35fr) minmax(0, .8fr) minmax(0, .8fr) minmax(0, .8fr); }
+.raw-input-row { grid-template-columns: minmax(0, .75fr) minmax(0, .75fr) minmax(0, 2fr); }
+.raw-input-row input, .review-tools input, .report-toolbar input, .raw-history-label select, .raw-warning input, .duplicate-actions select { width: 100%; min-width: 0; padding: 9px 10px; border: 1px solid #cbdcda; border-radius: 8px; background: white; color: var(--ink); font: inherit; }
+.raw-history-label { display: grid; gap: 6px; margin-top: 14px; font-size: 13px; font-weight: 600; color: var(--deep-green); }
+.raw-history-label select { font-size: 14px; }
+.report-toolbar { flex-wrap: wrap; margin: 0 0 14px; }
+.report-toolbar label, .review-tools label, .field-card label, .record-top-row label, .raw-input-row label { font-size: 13px; }
+.report-toolbar label { min-width: 0; }
+.report-toolbar select { max-width: min(100%, 360px); }
+.review-tools { flex-wrap: wrap; }
+.review-tools label { min-width: 130px; flex: 1; }
+.review-tools select { min-width: 0; }
+.review-current { font-size: 13px; line-height: 1.6; overflow-wrap: anywhere; }
+.original-record p, .raw-original, .status-reason, .history-change { overflow-wrap: anywhere; }
+.raw-warning { margin-bottom: 14px; padding: 18px; }
+.raw-warning article { border-top: 1px solid var(--line); padding: 12px 0; }
+.raw-warning p { overflow-wrap: anywhere; font-size: 13px; }
+.raw-warning form { display: flex; align-items: end; flex-wrap: wrap; gap: 9px; }
+.raw-warning form label { flex: 1 1 220px; font-size: 13px; }
+.duplicate-actions { flex-wrap: wrap; align-items: end; }
+.duplicate-actions label { flex: 1 1 100%; }
+.review-field span { font-size: 13px; }
+button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid #078d87; outline-offset: 2px; }
+@media (max-width: 900px) { .record-top-row { grid-template-columns: repeat(2,minmax(0,1fr)); } .raw-input-row { grid-template-columns: repeat(2,minmax(0,1fr)); }.raw-text-field { grid-column: 1 / -1; } }
+@media (max-width: 760px) { .record-top-row,.raw-input-row { grid-template-columns: 1fr; } .review-tools label { min-width: 0; } .report-toolbar select { max-width: 100%; } .storage-notice { margin: 10px 14px 0; } input:not([type="checkbox"]), select, textarea { font-size: 16px !important; } .duplicate-actions button { flex: 1 1 100%; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition-duration: 0s !important; } }
