@@ -4,6 +4,7 @@ const fs=require('node:fs');
 const path=require('node:path');
 const vm=require('node:vm');
 const Core=require('../care-core.js');
+const QR=require('../care-qr.js');
 const root=path.join(__dirname,'..'),source=fs.readFileSync(path.join(root,'app.js'),'utf8'),html=fs.readFileSync(path.join(root,'index.html'),'utf8');
 const DATE="2026-12-20",OTHER="2026-12-19",residents=["L01","L02","L03"];
 const plain=x=>JSON.parse(JSON.stringify(x));
@@ -13,7 +14,7 @@ function boot(stored={}){
   const storage=new Map(Object.entries(stored)),ids=[...html.matchAll(/\bid="([^"]+)"/g)].map(m=>m[1]);
   const makeElement=()=>({value:"",innerHTML:"",textContent:"",hidden:false,checked:false,disabled:false,style:{},dataset:{},classList:{toggle(){},add(){},remove(){}},querySelectorAll(){return[]},setCustomValidity(){},reportValidity(){},addEventListener(){},append(){},click(){},remove(){}});
   const elements=new Map(ids.map(id=>[id,makeElement()]));
-  const ctx=vm.createContext({CareCore:Core,Date,Intl,console,localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,String(v))},document:{getElementById:id=>elements.get(id)||null,querySelectorAll:()=>[],querySelector:()=>null,body:makeElement(),addEventListener(){},createElement:()=>makeElement()},window:{scrollTo(){}},setTimeout:()=>0,clearTimeout(){},confirm:()=>true,prompt:()=>"",FormData:class {constructor(form){this.fields=form.fields||{}}get(k){return this.fields[k]??null}getAll(k){return this.fields[k]||[]}},Blob,URL});
+  const ctx=vm.createContext({CareCore:Core,CareQR:QR,Date,Intl,console,localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,String(v))},document:{getElementById:id=>elements.get(id)||null,querySelectorAll:()=>[],querySelector:()=>null,body:makeElement(),addEventListener(){},createElement:()=>makeElement()},window:{scrollTo(){}},setTimeout:()=>0,clearTimeout(){},confirm:()=>true,prompt:()=>"",FormData:class {constructor(form){this.fields=form.fields||{}}get(k){return this.fields[k]??null}getAll(k){return this.fields[k]||[]}},Blob,URL,URLSearchParams});
   vm.runInContext(source,ctx);
   const run=code=>vm.runInContext(code,ctx);
   return {run,storage,elements,context:ctx};
@@ -169,41 +170,72 @@ test("legacy rounded intake is flagged, not silently replaced",()=>{
   assert.equal(app.run('recordById("OLD").status'),"needs_data");assert.equal(app.run('recordById("OLD").values.intake'),"五成");assert.equal(app.run('recordById("OLD").originalValues.intake'),"五成");assert.ok(app.run('state.rawSources[0].extractionWarnings.length'));
 });
 
-test("integrated entry removes raw input but displays every category and its active fields",()=>{
+
+test("paper entry displays all categories and multiple vital rows, without raw entry",()=>{
   const app=boot();stage(app,"S01");app.run("renderRecordWorkspace()");
   assert.doesNotMatch(html,/原始文字快速輸入|id="rawCaptureForm"|id="loadChallengeCases"/);
-  assert.match(html,/步驟 1｜搜尋或選擇長者/);
-  assert.match(html,/integrated-record-body[\s\S]*id="categoryGrid"[\s\S]*id="dynamicFields"/);
-  assert.equal((app.elements.get("categoryGrid").innerHTML.match(/data-category=/g)||[]).length,7);
-  assert.match(app.elements.get("categoryGrid").innerHTML,/data-category="vital" aria-pressed="true"/);
-  assert.equal(app.elements.get("fieldStepTitle").textContent,"生命徵象");
-  assert.match(app.elements.get("dynamicFields").innerHTML,/field-systolic/);
+  assert.match(html,/搜尋或選擇長者/);
+  const sheet=app.elements.get("dailyEntryFields").innerHTML;
+  assert.equal((sheet.match(/class="paper-section-title"/g)||[]).length,6);
+  assert.equal((sheet.match(/name="sheet-vital-\d+-systolic"/g)||[]).length,3);
+  for(const k of ["attendance","vital","meal","io","activity","medication","safety"])assert.match(sheet,new RegExp("sheet-"+k+"-count"));
+  assert.match(app.elements.get("entryQr").innerHTML,/<svg/);
 });
-test("changing active category shows separate saved draft values and time",()=>{
+test("new sheet reads old per-category drafts without losing values or isolation",()=>{
   const app=boot();stage(app,"S01");
-  app.run('state.recordDate=todayKey();state.activeCategory="vital";state.formDrafts[structuredDraftKey()]={values:{systolic:"128"},time:"09:10"};renderRecordWorkspace()');
-  assert.match(app.elements.get("dynamicFields").innerHTML,/value="128"/);
-  assert.equal(app.elements.get("recordTime").value,"09:10");
-  app.run('state.activeCategory="meal";state.formDrafts[structuredDraftKey()]={values:{meal:"午餐",intake:"八成"},time:"12:05"};renderRecordWorkspace()');
-  assert.equal(app.elements.get("fieldStepTitle").textContent,"進食與吞嚥");
-  assert.match(app.elements.get("categoryGrid").innerHTML,/data-category="meal" aria-pressed="true"/);
-  assert.doesNotMatch(app.elements.get("dynamicFields").innerHTML,/field-systolic/);
-  assert.match(app.elements.get("dynamicFields").innerHTML,/value="八成" selected/);
-  assert.equal(app.elements.get("recordTime").value,"12:05");
-  app.run('state.activeCategory="vital";renderRecordWorkspace()');
-  assert.match(app.elements.get("dynamicFields").innerHTML,/value="128"/);
+  app.run('state.recordDate=todayKey();state.formDrafts[structuredDraftKey("L01",todayKey(),"vital")]={values:{systolic:"128"},time:"09:10"};state.formDrafts[structuredDraftKey("L01",todayKey(),"meal")]={rows:[{time:"12:05",values:{meal:"午餐",intake:"八成"}},{time:"15:05",values:{meal:"點心"}}]};renderRecordWorkspace()');
+  const sheet=app.elements.get("dailyEntryFields").innerHTML;
+  assert.match(sheet,/value="128"/);assert.match(sheet,/value="09:10"/);assert.match(sheet,/value="八成" selected/);assert.match(sheet,/value="15:05"/);
+  assert.equal(app.run('sheetRows("vital","L02")[0].values.systolic'),undefined);
+  assert.equal(app.run('sheetRows("vital","L01","2025-01-01")[0].values.systolic'),undefined);
 });
-test("manual single-record save preserves existing raw sources and unsubmitted raw drafts",()=>{
+function setSheet(app,fields){
+  app.run('state.recordDate=todayKey();renderRecordWorkspace()');
+  const form=app.elements.get("careRecordForm");form.fields={date:app.run("todayKey()"),...fields};app.context.submitForm=form;
+}
+function submitSheet(app){app.run('submitCareRecord({preventDefault(){},currentTarget:submitForm})');}
+const multi={"sheet-vital-count":"3","sheet-vital-0-time":"09:10","sheet-vital-0-systolic":"120","sheet-vital-0-diastolic":"70","sheet-vital-1-time":"14:30","sheet-vital-1-systolic":"125","sheet-vital-1-diastolic":"75","sheet-meal-count":"2","sheet-meal-0-time":"12:00","sheet-meal-0-meal":"午餐","sheet-meal-0-intake":"八成"};
+test("single batch saves multiple actual times/categories, skips blank rows, preserves raw sources/drafts",()=>{
   const app=boot();stage(app,"S01");
-  app.run('state.recordDate=todayKey();state.rawSources=[{id:"OLDRAW",text:"old source",source:"paper",date:todayKey(),enteredBy:"S01"}];state.formDrafts["S01:raw"]={text:"unsent"};state.legacyDrafts.raw={text:"legacy"};state.activeCategory="vital";renderRecordWorkspace()');
-  app.elements.get("careRecordForm").fields={date:app.run("todayKey()"),time:"09:10",systolic:"120",diastolic:"70",note:"synthetic"};
-  app.context.submitForm=app.elements.get("careRecordForm");
-  app.run('submitCareRecord({preventDefault(){},currentTarget:submitForm})');
-  assert.equal(app.run("state.records.length"),1);
-  assert.equal(app.run("state.records[0].values.systolic"),"120");
-  assert.equal(app.run("state.rawSources.length"),2);
-  assert.equal(app.run("state.rawSources[0].text"),"old source");
-  assert.equal(app.run('state.formDrafts["S01:raw"].text'),"unsent");
-  assert.equal(app.run("state.legacyDrafts.raw.text"),"legacy");
-  assert.equal(app.run("state.records[0].status"),"pending");
+  app.run('state.rawSources=[{id:"OLDRAW",text:"old source",source:"paper",date:todayKey(),enteredBy:"S01"}];state.formDrafts["S01:raw"]={text:"unsent"};state.legacyDrafts.raw={text:"legacy"}');
+  setSheet(app,multi);submitSheet(app);
+  assert.equal(app.run("state.records.length"),3);assert.equal(app.run("state.rawSources.length"),4);
+  assert.deepEqual(plain(app.run("state.records.map(r=>[r.category,r.time,r.status])")), [["vital","09:10","pending"],["vital","14:30","pending"],["meal","12:00","pending"]]);
+  assert.equal(app.run("state.rawSources[0].text"),"old source");assert.equal(app.run('state.formDrafts["S01:raw"].text'),"unsent");assert.equal(app.run("state.legacyDrafts.raw.text"),"legacy");
+});
+test("incomplete timestamp rejects the entire batch",()=>{
+  const app=boot();stage(app,"S01");setSheet(app,{...multi,"sheet-vital-1-time":""});submitSheet(app);
+  assert.equal(app.run("state.records.length"),0);assert.equal(app.run("state.rawSources.length"),0);
+});
+test("duplicate sources in one submission flagged, different times not merged",()=>{
+  const app=boot();stage(app,"S01");create(app,{time:"09:10",values:{systolic:"120",diastolic:"70"}});setSheet(app,multi);submitSheet(app);
+  assert.equal(app.run("state.records[1].status"),"suspected_duplicate");
+  assert.equal(app.run("state.records[2].status"),"pending");
+});
+test("batch write failure rolls back data and does not overwrite another tab",()=>{
+  const app=boot();stage(app,"S01");setSheet(app,multi);app.storage.set("care-flow-demo-state-v5","other tab");submitSheet(app);
+  assert.equal(app.run("state.records.length"),0);assert.equal(app.run("state.rawSources.length"),0);assert.equal(app.storage.get("care-flow-demo-state-v5"),"other tab");
+});
+test("report paper shows actual measurements, draft status, QR and no fabricated values",()=>{
+  const app=boot();stage(app,"S01");setSheet(app,multi);submitSheet(app);app.run("renderReports()");
+  const report=app.elements.get("dailyReport").innerHTML;assert.match(report,/每日照護紀錄表/);assert.match(report,/工作草稿/);assert.match(report,/120 \/ 70/);assert.match(report,/125 \/ 75/);assert.match(report,/八成/);assert.match(report,/<svg/);assert.match(report,/來源：RAW/);
+  assert.match(report,/尚未正式確認/);assert.match(report,/—/);
+});
+test("QR tokens are stable, opaque, validated, unknown and duplicate tokens do not select",()=>{
+  const app=boot();stage(app,"S01");const id=app.run("state.residents[0].qrId");app.run("saveState()");
+  const again=boot(Object.fromEntries(app.storage));assert.equal(again.run("state.residents[0].qrId"),id);
+  assert.equal(again.run('qrResident(qrPayload(state.residents[0].qrId)).id'),"L01");
+  assert.match(again.run('qrPayload(state.residents[0].qrId)'),/#qr=Q/);
+  assert.doesNotMatch(again.run('qrPayload(state.residents[0].qrId)'),/L01|王OO/);
+  assert.equal(again.run('qrResident("https://example.com/#qr="+state.residents[0].qrId)'),null);
+  assert.equal(again.run('qrResident("Qunknown123456789")'),null);
+  assert.equal(again.run('qrResident(qrPayload(state.residents[0].qrId)+"&qr="+state.residents[1].qrId)'),null);
+  assert.equal(again.run('selectQrResident(state.residents[1].qrId)'),true);
+  assert.equal(again.run('state.selectedResidentId'),"L02");
+  assert.equal(again.run('state.residents[1].qrId=state.residents[0].qrId;qrResident(state.residents[0].qrId)'),null);
+});
+test("QR migration adds persistent identifiers without changing original records",()=>{
+  const app=boot();app.run("saveState()");const old=JSON.parse(app.storage.get("care-flow-demo-state-v5"));old.residents.forEach(r=>delete r.qrId);const migrated=boot({"care-flow-demo-state-v5":JSON.stringify(old)});
+  const saved=JSON.parse(migrated.storage.get("care-flow-demo-state-v5"));assert.deepEqual(saved.records,old.records);assert.equal(new Set(saved.residents.map(r=>r.qrId)).size,old.residents.length);
+  assert.equal(saved.residents[0].qrId,boot(Object.fromEntries(migrated.storage)).run("state.residents[0].qrId"));
 });
