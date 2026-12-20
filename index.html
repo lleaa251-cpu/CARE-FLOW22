@@ -30,7 +30,7 @@
 
       <main>
         <header class="topbar">
-          <div><p class="eyebrow">日照中心・115 年 12 月 19 日</p><h2 id="pageTitle">今日照護總覽</h2></div>
+          <div><p class="eyebrow" id="appDate">日照中心</p><h2 id="pageTitle">今日照護總覽</h2></div>
           <div class="operator-box"><span class="online-dot"></span><div><span class="identity-label">目前登入</span><strong id="staffIdentityName"></strong><small id="staffIdentityRole"></small></div><button class="logout-button" id="logoutButton">登出</button></div>
         </header>
 
@@ -61,19 +61,20 @@
 
         <section class="view" id="record">
           <section class="view-heading"><div><p class="section-label">ONE-TIME ENTRY</p><h3>新增照護紀錄</h3><p>選擇長者與紀錄類別後，填寫實際觀察內容；系統會自動寫入登錄人員與時間。</p></div><span class="read-only-note">⌑ 原始輸入保存，不由 AI 改寫</span></section>
+          <section class="panel raw-capture-card"><div class="raw-capture-heading"><div><p class="section-label">RULE-BASED SMART EXTRACTION</p><h3>原始文字快速輸入</h3><p>輸入現場文字或語音轉文字，系統以規則擷取成待覆核草稿；完整原文與來源會保留。</p></div><button class="outline-button" id="loadChallengeCases" type="button">載入題目四筆案例</button></div><form id="rawCaptureForm"><div class="raw-input-row"><label>原始來源<select id="rawSource"><option value="paper">紙本紀錄</option><option value="system">既有系統</option><option value="activity">活動表</option><option value="voice">語音轉文字</option></select></label><label class="raw-text-field">原始文字<textarea id="rawText" rows="4" placeholder="例如：L01 早上九點十分量血壓 128/76，十點二十分參加團體活動 15 分鐘。" required></textarea></label></div><div class="raw-capture-footer"><p>這是規則式智慧擷取原型；不會自行補造未記錄的量測數值。</p><button class="save-button" type="submit">擷取並建立待覆核草稿</button></div></form><div id="rawPreview"></div></section>
           <section class="panel record-workspace"><form id="careRecordForm"><div class="record-top-row"><label>步驟 1｜搜尋或選擇長者<input id="recordResidentSearch" list="recordResidentOptions" placeholder="輸入長者編號或姓名" autocomplete="off" required /><datalist id="recordResidentOptions"></datalist><input type="hidden" id="recordResident" name="resident" required /></label><div class="logged-user"><span>自動帶入登錄人員</span><strong id="currentStaffName"></strong><small id="currentStaffRole"></small></div><label>自動帶入紀錄時間<input type="time" id="recordTime" name="time" required /></label></div><div class="category-area"><p>步驟 2｜選擇紀錄類別</p><div class="category-grid" id="categoryGrid"></div></div><p class="step-field-label" id="fieldStepTitle">步驟 3｜填寫對應欄位</p><div class="dynamic-form" id="dynamicFields"></div><div class="form-message" id="categoryMessage"></div><div class="record-actions"><div><p>步驟 4｜單筆保存後送人工確認。勾選連續新增時，系統保留登入身分與紀錄類別，並自動帶到下一位長者。</p><label class="continue-entry"><input type="checkbox" id="continueEntry" /> 連續新增下一位長者</label></div><button class="save-button large" type="submit">保存原始紀錄並送覆核</button></div></form></section>
         </section>
 
         <section class="view" id="reviews">
           <section class="view-heading"><div><p class="section-label">RECORD REVIEW</p><h3>紀錄管理與覆核</h3><p>檢視每筆原始紀錄、加入人工覆核附註並確認；原始輸入不會被直接覆寫。</p></div><span class="read-only-note">⌑ 修正以附註保存</span></section>
-          <section class="review-tools"><label>狀態篩選<select id="reviewFilter"><option value="all">全部紀錄</option><option value="pending">待人工確認</option><option value="confirmed">已確認</option></select></label><label>長者篩選<select id="reviewResidentFilter"><option value="all">全部長者</option></select></label><span id="reviewResultCount"></span></section>
+          <section class="review-tools"><label>狀態篩選<select id="reviewFilter"><option value="all">全部紀錄</option><option value="pending">待人工確認</option><option value="needs_data">待補資料</option><option value="suspected_duplicate">疑似重複</option><option value="confirmed">確認完成</option></select></label><label>長者篩選<select id="reviewResidentFilter"><option value="all">全部長者</option></select></label><span id="reviewResultCount"></span></section>
           <section class="review-management" id="reviewManagement"></section>
         </section>
 
         <section class="view" id="reports">
-          <section class="view-heading"><div><p class="section-label">REPORT CENTER</p><h3>個別報告與中心總報告</h3><p>兩種報告使用同一份資料庫；個別資料依人員權限查看。</p></div><button class="secondary-button" id="downloadReport">↓ 下載個別日報</button></section>
+          <section class="view-heading"><div><p class="section-label">REPORT CENTER</p><h3>個別報告與中心總報告</h3><p>兩種報告使用同一份資料庫；個別資料依人員權限查看。</p></div><div class="report-actions"><button class="secondary-button" id="downloadReport">↓ 下載工作草稿</button><button class="primary-button" id="finalizeReport">建立正式確認版本</button></div></section>
           <section class="report-switches"><button class="report-switch active" data-report="individual"><span>♙</span><div><b>個別長者日報</b><small id="individualReportName">L01</small></div></button><button class="report-switch" data-report="center"><span>▦</span><div><b>中心每日總報告</b><small>全體長者彙整</small></div></button></section>
-          <section class="report-panel active" id="individualReport"><div class="report-toolbar"><label>選擇長者<select id="reportResident"></select></label><span>日期：115 年 12 月 19 日</span></div><article class="panel daily-report" id="dailyReport"></article></section>
+          <section class="report-panel active" id="individualReport"><div class="report-toolbar"><label>選擇長者<select id="reportResident"></select></label><label>報告日期<input type="date" id="reportDatePicker" /></label></div><div class="report-version-bar" id="reportVersionBar"></div><article class="panel daily-report" id="dailyReport"></article></section>
           <section class="report-panel" id="centerReport"><article class="panel center-report"><div class="panel-heading"><div><p class="section-label">CENTER DAILY OVERVIEW</p><h3>中心每日總報告</h3></div><span class="status-chip confirmed">管理摘要</span></div><div class="center-stat-grid" id="centerStats"></div><div class="center-columns"><section><h4>各長者出席與紀錄</h4><div id="centerResidentRows"></div></section><section><h4>待確認與異常提醒</h4><div id="centerAlerts"></div></section></div><p class="privacy-note">⌑ 中心總報告只顯示統計與待處理事項；個別健康詳細資料須進入長者檔案後，依授權查看。</p></article></section>
         </section>
 
@@ -90,6 +91,6 @@
     <div class="modal-backdrop hidden" id="modalBackdrop"><section class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><button class="modal-close" id="modalClose" aria-label="關閉">×</button><p class="section-label">SAFE RECORDING</p><h3 id="modalTitle">CARE FLOW 紀錄原則</h3><ol><li>每一筆原始紀錄都保存長者、時間與登錄人員。</li><li>AI 可整理、提示重複與缺漏，但不自行補寫或確認資料。</li><li>用藥的實際給藥與專業評估，須依機構規範由適當職責人員確認。</li><li>個別日報彙整真實紀錄；沒有資料時顯示「未記錄」。</li></ol></section></div>
     <div class="login-gate" id="loginGate" role="dialog" aria-modal="true" aria-labelledby="loginTitle"><section class="login-card"><div class="login-logo">＋</div><p class="section-label">CARE FLOW</p><h2 id="loginTitle">登入智慧照護紀錄</h2><p class="login-intro">請選擇本次使用身分。登入後，此裝置會記住您的身分，直到您主動登出。</p><div class="login-options" id="loginOptions"></div><p class="login-note">展示原型使用示範帳號，資料僅保存在此瀏覽器。</p></section></div>
     <button class="floating-help" id="helpButton" aria-label="查看紀錄原則">?</button><div class="toast" id="toast" role="status" aria-live="polite"></div>
-    <script src="app.js?v=role-workspace-v1"></script>
+    <script src="app.js?v=p0-rule-extraction-v2"></script>
   </body>
 </html>
