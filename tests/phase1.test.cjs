@@ -546,3 +546,9 @@ test("quality aggregation is weighted, deduplicates identical photos, and keeps 
   assert.equal(Core.qualityRate(a.fields),100*5/6);assert.equal(a.characters.reference,0);assert.equal(a.warnings.total,0);
   assert.throws(()=>app.run('commitPreparedImport(prepareImport({...qualityPrepared.entry,date:"2026-12-18"}),qualityDraftTest)'),/相同照片/);
 });
+
+test("brand and login use text-only identity; no decorative cross logo",()=>{
+  assert.doesNotMatch(html,/class="(?:brand-mark|login-logo)"/);
+  assert.match(html,/<div class="brand">\s*<div><p>CARE FLOW<\/p><h1>智慧照護紀錄<\/h1>/);
+  assert.match(html,/id="loginTitle">登入智慧照護紀錄/);
+});
