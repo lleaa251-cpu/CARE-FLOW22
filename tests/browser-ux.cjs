@@ -56,8 +56,8 @@ const server=http.createServer((req,res)=>{
     await page.locator("#quickResidentSelect").selectOption("L01");
     await page.locator('[data-quick=vital]').click();
     await nav("dashboard");
-    // Reopen the entry via normal sidebar path (no draft); default closed groups.
-    await role("S01");
+    // Switch away and back before testing normal sidebar entry (no draft).
+    await role("S02");await role("S01");
     const initial=await persisted();
     await nav("record");
     assert.equal(await page.locator(".entry-section").count(),6);
