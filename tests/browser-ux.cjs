@@ -144,8 +144,8 @@ const server=http.createServer((req,res)=>{
     });
     const buffer=Buffer.from(imageBase64,"base64");assert.ok(buffer.length>1000000);
     // The deterministic fixture tests the camera -> OCR messaging -> review workflow without CDN availability.
-    const fixture="<!doctype html><script>addEventListener('message',e=>{if(e.data.channel==='care-flow-ocr')parent.postMessage({channel:e.data.channel,token:e.data.token,type:'done',data:'09:10 L01 血壓 128/76'},'*')})</script>";
-    await cameraPage.route("**/ocr-worker.html?*",r=>r.fulfill({contentType:"text/html",body:fixture}));
+    const fixture="<!doctype html><meta charset=\"utf-8\"><script>addEventListener('message',e=>{if(e.data.channel==='care-flow-ocr')parent.postMessage({channel:e.data.channel,token:e.data.token,type:'done',data:'09:10 L01 血壓 128/76'},'*')})</script>";
+    await cameraPage.route("**/ocr-worker.html?*",r=>r.fulfill({contentType:"text/html; charset=utf-8",body:fixture}));
     await cameraPage.locator("#importDate").fill("2026-12-18");
     await cameraPage.locator("#importCamera").setInputFiles({name:"phone-photo.png",mimeType:"image/png",buffer});
     await cameraPage.waitForFunction(()=>document.querySelector("#importText").value.includes("128/76"));
