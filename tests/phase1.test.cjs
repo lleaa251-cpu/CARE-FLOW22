@@ -168,3 +168,42 @@ test("legacy rounded intake is flagged, not silently replaced",()=>{
   const old=plain(boot().run('clone(initialState)'));old.records=[{id:"OLD",residentId:"L01",staffId:"S01",date:DATE,time:"12:00",category:"meal",values:{meal:"午餐",intake:"五成"},originalValues:{meal:"午餐",intake:"五成"},source:"paper",sourceId:"RAW-OLD",status:"confirmed",revisionHistory:[]}];old.rawSources=[{id:"RAW-OLD",source:"paper",text:"L01 12:00 午餐吃三成",date:DATE,enteredBy:"S01"}];const app=boot({"care-flow-demo-state-v5":JSON.stringify(old)});
   assert.equal(app.run('recordById("OLD").status'),"needs_data");assert.equal(app.run('recordById("OLD").values.intake'),"五成");assert.equal(app.run('recordById("OLD").originalValues.intake'),"五成");assert.ok(app.run('state.rawSources[0].extractionWarnings.length'));
 });
+
+test("integrated entry removes raw input but displays every category and its active fields",()=>{
+  const app=boot();stage(app,"S01");app.run("renderRecordWorkspace()");
+  assert.doesNotMatch(html,/原始文字快速輸入|id="rawCaptureForm"|id="loadChallengeCases"/);
+  assert.match(html,/步驟 1｜搜尋或選擇長者/);
+  assert.match(html,/integrated-record-body[\s\S]*id="categoryGrid"[\s\S]*id="dynamicFields"/);
+  assert.equal((app.elements.get("categoryGrid").innerHTML.match(/data-category=/g)||[]).length,7);
+  assert.match(app.elements.get("categoryGrid").innerHTML,/data-category="vital" aria-pressed="true"/);
+  assert.equal(app.elements.get("fieldStepTitle").textContent,"生命徵象");
+  assert.match(app.elements.get("dynamicFields").innerHTML,/field-systolic/);
+});
+test("changing active category shows separate saved draft values and time",()=>{
+  const app=boot();stage(app,"S01");
+  app.run('state.recordDate=todayKey();state.activeCategory="vital";state.formDrafts[structuredDraftKey()]={values:{systolic:"128"},time:"09:10"};renderRecordWorkspace()');
+  assert.match(app.elements.get("dynamicFields").innerHTML,/value="128"/);
+  assert.equal(app.elements.get("recordTime").value,"09:10");
+  app.run('state.activeCategory="meal";state.formDrafts[structuredDraftKey()]={values:{meal:"午餐",intake:"八成"},time:"12:05"};renderRecordWorkspace()');
+  assert.equal(app.elements.get("fieldStepTitle").textContent,"進食與吞嚥");
+  assert.match(app.elements.get("categoryGrid").innerHTML,/data-category="meal" aria-pressed="true"/);
+  assert.doesNotMatch(app.elements.get("dynamicFields").innerHTML,/field-systolic/);
+  assert.match(app.elements.get("dynamicFields").innerHTML,/value="八成" selected/);
+  assert.equal(app.elements.get("recordTime").value,"12:05");
+  app.run('state.activeCategory="vital";renderRecordWorkspace()');
+  assert.match(app.elements.get("dynamicFields").innerHTML,/value="128"/);
+});
+test("manual single-record save preserves existing raw sources and unsubmitted raw drafts",()=>{
+  const app=boot();stage(app,"S01");
+  app.run('state.recordDate=todayKey();state.rawSources=[{id:"OLDRAW",text:"old source",source:"paper",date:todayKey(),enteredBy:"S01"}];state.formDrafts["S01:raw"]={text:"unsent"};state.legacyDrafts.raw={text:"legacy"};state.activeCategory="vital";renderRecordWorkspace()');
+  app.elements.get("careRecordForm").fields={date:app.run("todayKey()"),time:"09:10",systolic:"120",diastolic:"70",note:"synthetic"};
+  app.context.submitForm=app.elements.get("careRecordForm");
+  app.run('submitCareRecord({preventDefault(){},currentTarget:submitForm})');
+  assert.equal(app.run("state.records.length"),1);
+  assert.equal(app.run("state.records[0].values.systolic"),"120");
+  assert.equal(app.run("state.rawSources.length"),2);
+  assert.equal(app.run("state.rawSources[0].text"),"old source");
+  assert.equal(app.run('state.formDrafts["S01:raw"].text'),"unsent");
+  assert.equal(app.run("state.legacyDrafts.raw.text"),"legacy");
+  assert.equal(app.run("state.records[0].status"),"pending");
+});

@@ -105,3 +105,33 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 @media (max-width: 900px) { .record-top-row { grid-template-columns: repeat(2,minmax(0,1fr)); } .raw-input-row { grid-template-columns: repeat(2,minmax(0,1fr)); }.raw-text-field { grid-column: 1 / -1; } }
 @media (max-width: 760px) { .record-top-row,.raw-input-row { grid-template-columns: 1fr; } .review-tools label { min-width: 0; } .report-toolbar select { max-width: 100%; } .storage-notice { margin: 10px 14px 0; } input:not([type="checkbox"]), select, textarea { font-size: 16px !important; } .duplicate-actions button { flex: 1 1 100%; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition-duration: 0s !important; } }
+
+/* One-page structured entry: select the category and edit its fields together. */
+.integrated-record-section { padding:18px 0 16px; }
+.integrated-record-heading { display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; gap:6px 16px; margin-bottom:14px; }
+.integrated-record-heading h4 { margin:0; color:var(--ink); font-size:15px; }
+.integrated-record-heading p { margin:0; color:var(--muted); font-size:13px; }
+.integrated-record-body { display:grid; grid-template-columns:minmax(185px,238px) minmax(0,1fr); gap:18px; align-items:start; }
+.integrated-record-body .category-area { padding:0; margin:0; min-width:0; }
+.integrated-record-body .category-grid { display:grid; grid-template-columns:minmax(0,1fr); max-width:none; gap:7px; margin:0; }
+.integrated-record-body .category-button { min-height:49px; padding:8px 11px; gap:10px; text-align:left; }
+.integrated-record-body .category-button b { font-size:14px; }
+.integrated-record-body .category-button small { font-size:12px; }
+.integrated-fields { min-width:0; border:1px solid #d9e7e3; border-radius:12px; padding:15px 16px; background:#f8fbfa; }
+.integrated-fields-heading { display:flex; justify-content:space-between; align-items:center; gap:8px 12px; flex-wrap:wrap; margin-bottom:14px; }
+.integrated-fields-heading h4 { margin:0; color:var(--ink); font-size:17px; font-weight:700; }
+.integrated-fields-hint { color:var(--muted); font-size:12px; }
+.integrated-fields .dynamic-form { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px 14px; margin:0; }
+.integrated-fields .field-card { min-width:0; }
+.integrated-fields .field-card input,.integrated-fields .field-card select,.integrated-fields .field-card textarea { min-width:0; max-width:100%; width:100%; box-sizing:border-box; }
+.integrated-fields .field-card.full { grid-column:1 / -1; }
+.integrated-fields .form-message { margin:12px 0 0; }
+.integrated-fields #restoreStructuredLegacy:not([hidden]) { margin-top:10px; }
+.record-workspace .record-actions { padding-top:16px; }
+@media(max-width:1050px){.integrated-record-body{grid-template-columns:minmax(160px,200px) minmax(0,1fr);gap:12px}.integrated-fields{padding:13px}}
+@media(max-width:760px){.integrated-record-heading{align-items:flex-start;gap:4px}.integrated-record-body{grid-template-columns:minmax(0,1fr);gap:12px}.integrated-record-body .category-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.integrated-record-body .category-button{min-height:46px;gap:6px;padding:8px}.integrated-record-body .category-button small{display:none}.integrated-fields .dynamic-form{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.integrated-fields .field-card label{font-size:13px}}
+@media(max-width:370px){.integrated-fields .dynamic-form{grid-template-columns:minmax(0,1fr)}}
+/* The topbar already names this view; keep the input workspace close to it. */
+#record.view { padding-top:22px; }
+#record .record-top-row { padding-bottom:16px; }
+#record .record-workspace { padding-top:20px; padding-bottom:20px; }
