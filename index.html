@@ -7,8 +7,8 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700&family=Nunito+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="styles.css?v=ux3-20261221" />
-    <link rel="stylesheet" href="ux.css?v=ux3-20261221" />
+    <link rel="stylesheet" href="styles.css?v=ux4-20261221" />
+    <link rel="stylesheet" href="ux.css?v=ux4-20261221" />
   </head>
   <body>
     <div class="app-shell">
@@ -38,26 +38,34 @@
         <aside id="storageNotice" class="storage-notice" role="alert" hidden></aside>
 
         <section class="view active" id="dashboard">
-          <section class="welcome-card" id="roleWelcome"><div><p class="kicker" id="roleWelcomeKicker">TODAY AT A GLANCE</p><h3 id="roleWelcomeTitle">記錄一次，讓照護資訊流動起來。</h3><p id="roleWelcomeDescription">每筆紀錄都帶有長者、時間與登錄人員；中心可即時查看，並自動彙整每日照護報告。</p></div><button class="primary-button" id="roleWelcomeAction">新增照護紀錄 <span>→</span></button></section>
-          <section class="panel quick-panel" id="quickPanel" aria-label="快速工作入口"></section>
-          <section class="panel task-panel" id="personalTasks" aria-label="我的待辦" hidden></section>
+          <section class="panel daily-workspace" aria-labelledby="roleWelcomeTitle">
+            <header class="workspace-heading" id="roleWelcome"><div><h3 id="roleWelcomeTitle">今日照護工作台</h3><p id="roleWelcomeDescription"></p></div><time id="workspaceDate"></time></header>
+            <section class="workspace-stats" id="workspaceStats" aria-label="今日工作摘要"></section>
+            <section id="quickPanel" class="workspace-quick" aria-label="快速紀錄"></section>
+            <section class="workspace-priority" aria-labelledby="workspacePriorityTitle"><h4 id="workspacePriorityTitle">需要處理的事項</h4><div id="workspacePriorityRows"></div><div id="personalTasks" aria-label="我的待辦與補登" hidden></div></section>
+          </section>
+          <details class="dashboard-more workspace-disclosure" id="attendanceDisclosure"><summary>今日出缺席 <span class="disclosure-chevron" aria-hidden="true">⌄</span></summary>
+            <section class="attendance-management" aria-label="今日出缺席"><p>簽到／簽退、請假與缺席分開顯示；未登錄不等於缺席。</p><div id="attendanceRows"></div></section>
+          </details>
+          <details class="dashboard-more workspace-disclosure" id="progressDisclosure"><summary>今日長者紀錄進度 <span class="disclosure-chevron" aria-hidden="true">⌄</span></summary>
+            <section class="worklist-panel" aria-labelledby="worklistTitle"><div class="worklist-head"><div><h3 id="worklistTitle" class="visually-hidden">今日長者紀錄進度</h3><p>依當日照護計畫呈現登錄狀態，不代表照護工作完成。</p></div><button class="secondary-button" id="dashboardBatch" type="button">多人快速登錄</button></div><div id="worklist"></div></section>
+          </details>
+          <details class="dashboard-more workspace-disclosure" id="statisticsDisclosure"><summary>更多統計與照護歷程 <span class="disclosure-chevron" aria-hidden="true">⌄</span></summary>
           <section class="metric-grid" aria-label="今日摘要">
             <article class="metric-card"><div class="metric-icon mint">♙</div><div><strong id="residentCount">0</strong><span>今日已確認出席</span></div><i id="attendanceMetric" class="metric-trend">0 位在中心</i></article>
             <article class="metric-card"><div class="metric-icon blue">▤</div><div><strong id="recordCount">0</strong><span>今日照護事件</span></div><i class="metric-trend">本機資料</i></article>
             <article class="metric-card"><div class="metric-icon amber">!</div><div><strong id="pendingCount">0</strong><span>待人工確認</span></div><i class="metric-trend warn">需處理</i></article>
             <article class="metric-card"><div class="metric-icon purple">♧</div><div><strong id="staffCount">0</strong><span>今日登錄人員</span></div><i class="metric-trend">可追溯</i></article>
           </section>
-          <section class="panel attendance-management"><h3>今日出缺席</h3><p>簽到／簽退、請假與缺席分開顯示；未登錄不等於缺席。</p><div id="attendanceRows"></div></section>
-          <section class="panel worklist-panel" aria-labelledby="worklistTitle"><div class="worklist-head"><div><h3 id="worklistTitle">今日長者紀錄進度</h3><p>依當日照護計畫呈現登錄狀態，不代表照護工作完成。</p></div><button class="secondary-button" id="dashboardBatch" type="button">多人快速登錄</button></div><div id="worklist"></div></section>
-          <section class="panel dashboard-tasks"><div class="worklist-head"><h3>待處理事項</h3></div><div id="worklistTasks"></div></section>
-          <details class="dashboard-more"><summary>更多統計與照護歷程</summary><section class="role-focus" id="roleFocus" aria-label="依角色顯示的工作重點"></section><section class="dashboard-grid">
+          <section class="dashboard-tasks"><div class="worklist-head"><h3>待處理紀錄統計</h3></div><div id="worklistTasks"></div></section>
+          <section class="role-focus" id="roleFocus" aria-label="依角色顯示的工作重點"></section><section class="dashboard-grid">
             <article class="panel attendance-panel"><div class="panel-heading"><div><p class="section-label">DAILY STATUS</p><h3>日常紀錄總表</h3></div><button class="text-button" data-go="reports">查看中心報告</button></div><div class="status-bars" id="statusBars"></div></article>
             <article class="panel summary-panel"><div class="panel-heading"><div><p class="section-label">TODAY'S VITALS</p><h3>今日生命徵象</h3></div><span class="muted-small">已記錄者</span></div><div class="donut-area"><div class="donut" id="vitalDonut"><div><strong id="vitalRecorded">0</strong><span>已確認</span></div></div><ul id="vitalLegend"></ul></div></article>
             <article class="panel timeline-panel"><div class="panel-heading"><div><p class="section-label">LATEST RECORDS</p><h3>最新照護紀錄</h3></div><button class="text-button" data-go="residents">長者歷程</button></div><ol class="timeline" id="dashboardTimeline"></ol></article>
             <article class="panel review-panel"><div class="panel-heading"><div><p class="section-label">HUMAN REVIEW</p><h3>待確認事項</h3></div><span class="count-pill" id="reviewBadge">0</span></div><div id="reviewQueue"></div><p id="unknownDateNotice" class="status-reason" hidden></p></article>
             <article class="panel outstanding-panel"><div class="panel-heading"><div><p class="section-label">DAILY CHECK</p><h3>尚有待確認／尚未登錄項目的長者</h3></div><button class="text-button" data-go="reports">查看完整性</button></div><p class="panel-note">依個別長者每日照護計畫提示，尚未登錄不等於照護未完成。</p><div id="outstandingResidents"></div></article>
           </section>
-          <section class="architecture-card"><div class="architecture-step"><b>第一層｜人員管理</b><span>照服員登入、身分識別、操作權限</span></div><i>↓</i><div class="architecture-step"><b>第二層｜長者照護紀錄</b><span>基本資料、分類紀錄、原始資料保存</span></div><i>↓</i><div class="architecture-step"><b>第三層｜報告與確認</b><span>個別長者日報、中心總報告、人工覆核</span></div></section></details>
+          </details>
         </section>
 
         <section class="view" id="residents">
@@ -161,7 +169,7 @@
     </div>
     <script src="care-qr.js?v=competition-20261220"></script>
     <script src="care-core.js?v=competition-20261220"></script>
-    <script src="app.js?v=ux3-20261221"></script>
+    <script src="app.js?v=ux4-20261221"></script>
   </body>
 </html>
 

@@ -442,7 +442,7 @@ function navigate(viewId, skipDraft=false) {
 function renderStaffIdentity() { const staff = currentStaff(); byId("staffIdentityName").textContent = staff.name; byId("staffIdentityRole").textContent = staff.role; }
 function renderLoginOptions() { byId("loginOptions").innerHTML = state.staff.map(person => `<button class="login-option" data-login-gate="${person.id}"><span class="login-avatar">${escapeHtml(person.name.charAt(0))}</span><span><b>${escapeHtml(person.name)}</b><small>${escapeHtml(person.role)}</small></span><i>→</i></button>`).join(""); all("[data-login-gate]").forEach(button => button.addEventListener("click", () => signInAs(button.dataset.loginGate, "登入成功，已在此裝置記住您的身分。"))); }
 function renderLoginGate() { renderLoginOptions(); byId("loginGate").classList.toggle("hidden", state.signedIn); document.body.classList.toggle("login-required", !state.signedIn); }
-function signInAs(id,message="已切換示範身分。"){if(!state.staff.some(r=>r.id===id))return;closeBatchDialog(true);if(state.signedIn&&document.querySelector("#record.view.active"))saveStructuredDraft();state.currentStaffId=id;state.signedIn=true;entryExpanded=new Set();reviewMineOnly=false;state.recordDate=todayKey();selectedReportVersion=null;saveState();navigate("dashboard",true);renderLoginGate();showToast(message);applyQrDeepLink();}
+function signInAs(id,message="已切換示範身分。"){if(!state.staff.some(r=>r.id===id))return;closeBatchDialog(true);if(state.signedIn&&document.querySelector("#record.view.active"))saveStructuredDraft();state.currentStaffId=id;state.signedIn=true;for(const key of ["attendanceDisclosure","progressDisclosure","statisticsDisclosure"])byId(key).open=false;entryExpanded=new Set();reviewMineOnly=false;state.recordDate=todayKey();selectedReportVersion=null;saveState();navigate("dashboard",true);renderLoginGate();showToast(message);applyQrDeepLink();}
 function signOut(){closeBatchDialog(true);closeImportDialog(true);closeQrScanner();if(document.querySelector("#record.view.active"))saveStructuredDraft();state.signedIn=false;saveState();renderLoginGate();showToast("已登出此裝置，請重新選擇登入身分。");}
 
 function renderOutstandingResidents() {
@@ -493,8 +493,9 @@ function roleDashboardConfig() {
 
 function renderRoleDashboard() {
   const config = roleDashboardConfig(); const dashboard = byId("dashboard"); dashboard.dataset.role = config.kind;
-  byId("roleWelcomeKicker").textContent = ""; byId("roleWelcomeTitle").textContent = currentStaff().name+"，"+({caregiver:"今日照護工作台",admin:"今日行政工作台",director:"中心管理工作台",nurse:"今日護理工作台"}[config.kind]); byId("roleWelcomeDescription").textContent = ({caregiver:"快速記錄、查看長者今日進度",admin:"集中處理待覆核、重複及缺漏",director:"掌握出席、登錄及待處理狀態",nurse:"核對健康照護紀錄與原始資料"}[config.kind]);
-  const action = byId("roleWelcomeAction"); action.innerHTML = `${config.action} <span>→</span>`; action.dataset.roleTarget = config.target;
+  byId("roleWelcomeTitle").textContent=({caregiver:"今日照護工作台",admin:"今日行政工作台",director:"中心管理工作台",nurse:"今日護理工作台"}[config.kind]);
+  byId("roleWelcomeDescription").textContent=currentStaff().name+"｜"+currentStaff().role;
+  byId("workspaceDate").textContent=formatDate(todayKey());
   byId("roleFocus").innerHTML = config.cards.map(([icon, title, text, target, tone]) => `<button class="role-focus-card ${tone}" data-role-target="${target}"><span class="role-focus-icon">${icon}</span><span><b>${escapeHtml(title)}</b><small>${escapeHtml(text)}</small></span><i>→</i></button>`).join("");
   all("[data-role-target]").forEach(button => {button.onclick=()=>{if(button.dataset.roleTarget==="reports")setReportScope("center",true);else if(button.dataset.roleTarget==="reviews"){state.reviewDate=todayKey();state.reviewFilter="all";reviewMineOnly=false;navigate("reviews");}else navigate(button.dataset.roleTarget);};});
 }
@@ -519,17 +520,72 @@ function draftItemsForCurrentStaff(){
     const [staff,resident,date,category]=key.split(":");
     if(staff!==state.currentStaffId||!residentById(resident)||!categoryMeta[category]||!CareCore.validDate(date))return [];
     const rows=Array.isArray(draft.rows)?draft.rows:[draft];
-    return rows.some(sheetRowFilled)?[{resident,date,category}]:[];
+    const filled=rows.filter(sheetRowFilled);return filled.length?[{resident,date,category,time:filled[0]?.time||null,count:filled.length}]:[];
   });
 }
+// Small, consistent line icons. Labels remain visible for every action.
+const workspaceIcons={
+  attendance:'<rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4V2h6v2M9 12l2 2 4-4"/>',
+  vital:'<path d="M20.8 4.8a5.5 5.5 0 0 0-7.8 0L12 6l-1.1-1.2a5.5 5.5 0 0 0-7.8 7.8l8.9 8.5 8.8-8.5a5.5 5.5 0 0 0 0-7.8Z"/><path d="M3 12h5l2-4 3 8 2-4h6"/>',
+  meal:'<path d="M4 3v7a3 3 0 0 0 6 0V3M7 3v19M19 22V3c-3 0-5 3-5 7v3h5"/>',
+  io:'<path d="M11 2C8 6 5 10 5 14a6 6 0 0 0 12 0c0-4-3-8-6-12ZM17 6c2 3 4 6 4 9a4 4 0 0 1-3 4M8 14a3 3 0 0 0 3 3"/>',
+  activity:'<circle cx="9" cy="7" r="3"/><circle cx="17" cy="8" r="2.5"/><path d="M2 21v-3a7 7 0 0 1 14 0v3M16 14a5 5 0 0 1 6 5v2"/>',
+  handoff:'<rect x="5" y="4" width="14" height="18" rx="2"/><path d="M9 4V2h6v2M9 9h6M9 13h6M9 17h4"/>',
+  reviews:'<rect x="4" y="4" width="16" height="18" rx="2"/><path d="M8 13l3 3 6-6M8 4V2h8v2"/>',
+  needs_data:'<path d="M7 3h8l4 4v14H5V3h2ZM14 3v5h5M12 11v5M12 19h.01"/>',
+  suspected_duplicate:'<rect x="3" y="3" width="13" height="15" rx="2"/><path d="M8 21h11a2 2 0 0 0 2-2V8M6 8h7M6 12h5"/>',
+  reports:'<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 16v-4m4 4V8m4 8v-6"/>',
+  progress:'<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M7 8h10M7 12h7M7 16h5"/>',
+  residents:'<circle cx="12" cy="7" r="4"/><path d="M4 22v-2a8 8 0 0 1 16 0v2"/>',
+  staff:'<circle cx="8" cy="8" r="3"/><circle cx="17" cy="8" r="3"/><path d="M2 21v-3a6 6 0 0 1 12 0v3M16 14a6 6 0 0 1 6 6v1"/>',
+  medication:'<path d="M6 4a5 5 0 0 1 7 0l7 7a5 5 0 0 1-7 7l-7-7a5 5 0 0 1 0-7ZM9 14l6-6"/>',
+  safety:'<path d="m12 2 8 3v7c0 5-4 8-8 10-4-2-8-5-8-10V5l8-3ZM8 12l3 3 5-6"/>',
+  batch:'<circle cx="7" cy="7" r="3"/><path d="M1 20v-3a6 6 0 0 1 12 0v3M17 7h6M20 4v6"/>'
+};
+function workspaceIcon(key){return '<svg viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(workspaceIcons[key]||workspaceIcons.progress)+'</svg>';}
+function openDashboardDisclosure(id){
+  const section=byId(id);section.open=true;section.scrollIntoView?.({behavior:"smooth",block:"start"});
+}
+function openWorkspaceRecordIssue(id){
+  const r=recordById(id);if(!r)return;
+  if(rolePermissions().review){openReviewTask("all",r.date||"unknown",r.residentId);reviewOpenId=r.id;renderReviewManagement();all("[data-review-detail]").find(el=>el.dataset.reviewDetail===r.id)?.scrollIntoView?.({behavior:"smooth",block:"start"});}
+  else if(CareCore.validDate(r.date))openResidentReport(r.residentId,r.date);
+  else {state.reportDate=todayKey();setReportScope("center",true);}
+}
 function renderQuickPanel(){
-  const p=rolePermissions(),panel=byId("quickPanel"),drafts=draftItemsForCurrentStaff();
-  const options=p.create?[["attendance","簽到／簽退"],["vital","生命徵象"],["meal","用餐紀錄"],["io","飲水／排泄"],["activity","團體活動"],["handoff","交班中心"]]:p.review?[["reviews","紀錄覆核"],["needs_data","待補資料"],["suspected_duplicate","疑似重複"],["reports","中心總報告"],["handoff","交班中心"]]:[["reports","中心總報告"],["handoff","交班中心"]];
-  panel.innerHTML='<h3>快速工作入口</h3>'+(p.create?'<label class="quick-resident">本次長者<select id="quickResidentSelect">'+state.residents.filter(r=>r.active!==false).map(r=>'<option value="'+escapeHtml(r.id)+'" '+(r.id===state.selectedResidentId?'selected':'')+'>'+escapeHtml(r.id+'｜'+r.name)+'</option>').join('')+'</select></label>':'')+'<div class="quick-grid">'+options.map(([key,label])=>'<button type="button" class="secondary-button" data-quick="'+key+'">'+label+'</button>').join("")+'</div>'+(drafts.length?'<div class="draft-list"><b>未送出草稿</b>'+drafts.map((d,i)=>'<button type="button" class="text-button" data-draft-index="'+i+'">'+escapeHtml(d.resident+"｜"+d.date+"｜"+categoryMeta[d.category].title)+' →</button>').join("")+'</div>':"");
-  all('[data-quick]').forEach(b=>b.onclick=()=>{const k=b.dataset.quick;if(k==="reviews"||k==="needs_data"||k==="suspected_duplicate")return openReviewTask(k==="reviews"?"all":k);if(k==="reports")return setReportScope("center",true);if(k==="handoff")return navigate("handoff");openResidentRecord(document.querySelector("#quickResidentSelect")?.value||state.selectedResidentId,k);});
+  const p=rolePermissions(),panel=byId("quickPanel"),drafts=draftItemsForCurrentStaff(),role=currentStaff().role,rows=orderedRecords(todayKey()),pending=rows.filter(r=>r.status!=="confirmed"),attendance=CareCore.actualAttendance(effectiveRecords(rows));
+  const options=role==="照服員"?[["attendance","簽到／簽退"],["vital","生命徵象"],["meal","用餐紀錄"],["io","飲水排泄"],["activity","團體活動"],["handoff","交班紀錄"]]:role==="護理人員"?[["vital","生命徵象"],["medication","用藥配合"],["safety","安全照護"],["reviews","紀錄覆核"],["needs_data","待補資料"],["handoff","交班紀錄"]]:role==="行政人員"?[["attendanceManage","出缺席管理","attendance"],["reviews","紀錄覆核"],["needs_data","待補資料"],["suspected_duplicate","疑似重複"],["reports","中心總報告"],["handoff","交班摘要"]]:[["attendanceManage","出缺席管理","attendance"],["progress","照護紀錄進度"],["reports","中心總報告"],["residents","長者管理"],["staff","人員與權限"],["handoff","交班摘要"]];
+  const missing=pending.filter(r=>r.status==="needs_data"),duplicates=pending.filter(r=>r.status==="suspected_duplicate"),reviewable=pending.filter(r=>p.canReviewRecord(r));
+  const stats=role==="照服員"?[[attendance.attended,"已確認到班","attendanceManage"],[missing.length,"待補資料","needs_data"],[drafts.length,"未送出草稿","drafts"]]:role==="護理人員"?[[reviewable.length,"待護理覆核","reviews"],[missing.filter(r=>p.canReviewRecord(r)).length,"待補資料","needs_data"],[drafts.length,"未送出草稿","drafts"]]:role==="行政人員"?[[attendance.attended,"已確認到班","attendanceManage"],[reviewable.length,"待行政覆核","reviews"],[duplicates.length,"疑似重複","suspected_duplicate"]]:[[attendance.attended,"已確認到班","attendanceManage"],[effectiveRecords(rows).length,"今日照護事件","reports"],[pending.length,"待人工確認","reports"]];
+  byId("workspaceStats").innerHTML=stats.map(([value,label,key])=>`<button class="workspace-stat" type="button" data-workspace-action="${key}"><strong>${value}</strong><span>${label}</span></button>`).join("");
+  panel.innerHTML='<div class="workspace-quick-heading"><h4>'+(p.create?"快速紀錄":"快速工作入口")+'</h4>'+(p.create?'<label class="quick-resident">長者<select id="quickResidentSelect">'+state.residents.filter(r=>r.active!==false||r.id===state.selectedResidentId).map(r=>'<option value="'+escapeHtml(r.id)+'" '+(r.id===state.selectedResidentId?'selected':'')+'>'+escapeHtml(r.id+'｜'+r.name)+'</option>').join('')+'</select></label>':'')+'</div><div class="quick-grid">'+options.map(([key,label,icon])=>'<button type="button" class="workspace-action" data-quick="'+key+'">'+workspaceIcon(icon||key)+'<span>'+label+'</span></button>').join("")+'</div>';
+  const quickAction=k=>{
+    if(k==="attendanceManage")return openDashboardDisclosure("attendanceDisclosure");
+    if(k==="progress")return openDashboardDisclosure("progressDisclosure");
+    if(k==="drafts"){const more=document.querySelector(".workspace-more-tasks");if(more)more.open=true;const first=all("[data-draft-index]")[0];(first||byId("workspacePriorityRows")).scrollIntoView?.({behavior:"smooth",block:"center"});return;}
+    if(k==="reviews"||k==="needs_data"||k==="suspected_duplicate"){if(p.review){openReviewTask(k==="reviews"?"all":k);if(k==="reviews"||role==="護理人員"){reviewMineOnly=true;renderReviewManagement();}return;}const more=document.querySelector(".workspace-more-tasks");if(more)more.open=true;const first=all("[data-workspace-issue]").find(el=>recordById(el.dataset.workspaceIssue)?.status===k);(first||byId("workspacePriorityRows")).scrollIntoView?.({behavior:"smooth",block:"center"});return;}
+    if(k==="reports"){state.reportDate=todayKey();return setReportScope("center",true);}
+    if(["handoff","residents","staff"].includes(k))return navigate(k);
+    openResidentRecord(document.querySelector("#quickResidentSelect")?.value||state.selectedResidentId,k);
+  };
+  all('[data-quick]').forEach(b=>b.onclick=()=>quickAction(b.dataset.quick));
+  all('[data-workspace-action]').forEach(b=>b.onclick=()=>quickAction(b.dataset.workspaceAction));
+  const ranked=[...pending].filter(r=>r.status!=="pending"||p.review||role==="日照中心主任").sort((a,b)=>({needs_data:0,suspected_duplicate:1,pending:2}[a.status]??3)-({needs_data:0,suspected_duplicate:1,pending:2}[b.status]??3));
+  const issueRow=(r)=>'<button class="workspace-issue" type="button" data-workspace-issue="'+escapeHtml(r.id)+'"><span class="workspace-status '+escapeHtml(r.status)+'">'+escapeHtml(statusLabel(r.status))+'</span><span>'+escapeHtml(r.residentId+"｜"+displayTime(r.time)+" "+(r.status==="needs_data"?(r.category==="vital"?(r.completenessIssues?.some(v=>String(v).includes("數值"))?"量測數值缺漏":"量測資料缺漏"):categoryMeta[r.category].title+"缺漏") :categoryMeta[r.category].title+(r.status==="suspected_duplicate"?"疑似重複":"待人工核對")))+'</span><span class="workspace-issue-arrow" aria-hidden="true">›</span></button>';
+  const draftRow=(d,i)=>'<button class="workspace-issue" type="button" data-draft-index="'+i+'"><span class="workspace-status draft">草稿</span><span>'+escapeHtml(d.resident+"｜"+(d.date===todayKey()?"":d.date+" ")+(d.time||"時間未填")+" "+categoryMeta[d.category].title+"尚未送出")+'</span><span class="workspace-issue-arrow" aria-hidden="true">›</span></button>';
+  // Prioritize incomplete and duplicate records; drafts remain visible even when the review queue is large.
+  const cards=[...ranked.filter(r=>r.status!=="pending").map(issueRow),...drafts.map(draftRow),...ranked.filter(r=>r.status==="pending").map(issueRow)];
+  const incoming=state.handoffEntries.filter(e=>e.receiver===state.currentStaffId&&e.status==="sent");
+  if(incoming.length)cards.unshift('<button class="workspace-issue" type="button" data-workspace-handoff><span class="workspace-status pending">交班</span><span>'+incoming.length+' 份交班待接收確認</span><span class="workspace-issue-arrow" aria-hidden="true">›</span></button>');
+  const unknown=orderedRecords("unknown").length;
+  if(unknown)cards.push('<button class="workspace-issue" type="button" data-workspace-unknown><span class="workspace-status needs_data">日期待確認</span><span>'+unknown+' 筆歷史紀錄需要核對</span><span class="workspace-issue-arrow" aria-hidden="true">›</span></button>');
+  byId("workspacePriorityRows").innerHTML=cards.length?cards.slice(0,5).join("")+(cards.length>5?'<details class="workspace-more-tasks"><summary>查看其餘 '+(cards.length-5)+' 項</summary>'+cards.slice(5).join("")+'</details>':""):(state.followupTasks.some(t=>t.assignee===state.currentStaffId&&t.status==="open")?'':'<p class="workspace-empty">目前沒有待處理事項。</p>');
+  all('[data-workspace-issue]').forEach(b=>b.onclick=()=>openWorkspaceRecordIssue(b.dataset.workspaceIssue));
+  all('[data-workspace-handoff]').forEach(b=>b.onclick=()=>navigate("handoff"));
+  all('[data-workspace-unknown]').forEach(b=>b.onclick=()=>{if(p.review)openReviewTask("all","unknown");else openDashboardDisclosure("statisticsDisclosure");});
   all('[data-draft-index]').forEach(b=>b.onclick=()=>{const d=drafts[Number(b.dataset.draftIndex)];if(d)openResidentRecord(d.resident,d.category,d.date);});
   const tasks=(state.followupTasks||[]).filter(t=>t.assignee===state.currentStaffId&&t.status==="open");
-  const box=byId("personalTasks");box.hidden=!tasks.length;box.innerHTML=tasks.length?'<h3>我的待辦與補登</h3><p>資料只在此瀏覽器顯示；完成後仍須有權限人員覆核。</p>'+tasks.map(t=>'<div class="followup-row"><b>'+escapeHtml(t.residentId+"｜"+categoryMeta[t.category].title+"｜"+(t.date||"日期待確認"))+'</b><span>'+escapeHtml(t.reason)+'<br>原紀錄：'+escapeHtml(summary(recordById(t.recordId)||{category:t.category,values:{}}))+'<br>請查核原始資料；若需更正原紀錄，交由具覆核權限人員處理。</span><button class="secondary-button" data-follow-open="'+escapeHtml(t.id)+'">查看紀錄</button><button class="text-button" data-follow-done="'+escapeHtml(t.id)+'">回覆查核結果</button></div>').join(""):"";
+  const box=byId("personalTasks");box.hidden=!tasks.length;box.innerHTML=tasks.length?'<h5>指派給我的補登待辦</h5>'+tasks.map(t=>'<div class="followup-row"><b>'+escapeHtml(t.residentId+"｜"+categoryMeta[t.category].title+"｜"+(t.date||"日期待確認"))+'</b><span>'+escapeHtml(t.reason)+'<br>原紀錄：'+escapeHtml(summary(recordById(t.recordId)||{category:t.category,values:{}}))+'<br>請查核原始資料；若需更正原紀錄，交由具覆核權限人員處理。</span><button class="secondary-button" data-follow-open="'+escapeHtml(t.id)+'">查看紀錄</button><button class="text-button" data-follow-done="'+escapeHtml(t.id)+'">回覆查核結果</button></div>').join(""):"";
   all('[data-follow-open]').forEach(b=>b.onclick=()=>{const t=state.followupTasks.find(x=>x.id===b.dataset.followOpen);if(!t)return;if(rolePermissions().review)return openReviewTask("all",t.date||"unknown",t.residentId);if(CareCore.validDate(t.date))openResidentReport(t.residentId,t.date);});
   all('[data-follow-done]').forEach(b=>b.onclick=()=>{const t=state.followupTasks.find(x=>x.id===b.dataset.followDone);if(!t||t.assignee!==state.currentStaffId||t.status!=="open")return;const response=prompt("請填寫實際查核結果／原始資料出處。不確定時請明確說明，不填造數值。");if(!response?.trim())return;respondFollowup(t.id,response);});
 }

@@ -434,3 +434,28 @@ test("UX3 followup answer is retained and does not confirm the source",()=>{
  assert.equal(app.run('respondFollowup(state.followupTasks[0].id,"無權回覆")'),false);app.run('state.currentStaffId="S01"');
  assert.equal(app.run('respondFollowup(state.followupTasks[0].id,"原始紀錄未有數值")'),true);assert.equal(app.run('recordById(id).status'),"needs_data");assert.match(app.run('state.followupTasks[0].response'),/未有數值/);assert.equal(app.run('state.followupTasks[0].status'),"answered");
 });
+
+test("UX4 role workspaces use six real role-specific actions, dynamic counts and actual issue rows",()=>{
+ const app=boot();stage(app,"S01");
+ const id=create(app,{time:"14:30",values:{},source:"manual"});app.context.id=id;
+ app.run('state.formDrafts[structuredDraftKey("L02",todayKey(),"io")]={rows:[{time:"11:00",values:{water:"150"}}]};renderAll()');
+ assert.match(app.elements.get("roleWelcomeTitle").textContent,/今日照護工作台/);
+ assert.match(app.elements.get("roleWelcomeDescription").textContent,/王小安｜照服員/);
+ assert.equal((app.elements.get("quickPanel").innerHTML.match(/data-quick="/g)||[]).length,6);
+ assert.match(app.elements.get("workspaceStats").innerHTML,/<strong>1<\/strong><span>待補資料/);
+ assert.match(app.elements.get("workspacePriorityRows").innerHTML,/L01｜14:30.*缺漏/);
+ assert.match(app.elements.get("workspacePriorityRows").innerHTML,/L02｜11:00.*尚未送出/);
+ app.run('state.currentStaffId="S03";renderAll()');
+ assert.match(app.elements.get("roleWelcomeTitle").textContent,/行政/);
+ assert.match(app.elements.get("quickPanel").innerHTML,/出缺席管理/);
+ assert.doesNotMatch(app.elements.get("quickPanel").innerHTML,/data-quick="vital"/);
+ assert.doesNotMatch(app.elements.get("workspacePriorityRows").innerHTML,/11:00.*尚未送出/);
+ app.run('state.currentStaffId="N01";renderAll()');
+ assert.match(app.elements.get("roleWelcomeTitle").textContent,/護理/);
+ assert.match(app.elements.get("quickPanel").innerHTML,/用藥配合/);
+ app.run('state.currentStaffId="D01";renderAll()');
+ assert.match(app.elements.get("roleWelcomeTitle").textContent,/中心管理/);
+ assert.doesNotMatch(app.elements.get("quickPanel").innerHTML,/data-quick="reviews"/);
+ assert.equal((app.elements.get("quickPanel").innerHTML.match(/data-quick="/g)||[]).length,6);
+ assert.equal(app.run('recordById(id).status'),"needs_data");
+});
