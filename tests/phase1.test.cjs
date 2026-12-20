@@ -459,3 +459,30 @@ test("UX4 role workspaces use six real role-specific actions, dynamic counts and
  assert.equal((app.elements.get("quickPanel").innerHTML.match(/data-quick="/g)||[]).length,6);
  assert.equal(app.run('recordById(id).status'),"needs_data");
 });
+
+test("camera capture fields preserve photo provenance and never auto-confirm OCR",()=>{
+ const app=boot();stage(app,"S01");
+ assert.match(html,/id="importCamera"[^>]*capture="environment"/);
+ assert.match(html,/id="importRetake"[^>]*capture="environment"/);
+ const entry=importDoc(app,{text:"09:10 L01 血壓 128/76",source:"paper",originalImage:"data:image/jpeg;base64,AAAA",fileName:"camera.jpg",method:"ocr",captureMode:"camera",imageTransformed:true,originalPhotoBytes:3000000});
+ assert.equal(entry.entry.captureMode,"camera");assert.equal(entry.entry.imageTransformed,true);assert.equal(entry.entry.originalPhotoBytes,3000000);assert.equal(entry.records[0].status,"pending");
+ assert.match(app.run('sourceAttachmentHtml(state.rawSources[0])'),/非原檔位元組/);
+ const reopened=boot(Object.fromEntries(app.storage));assert.equal(reopened.run('state.rawSources[0].captureMode'),"camera");assert.equal(reopened.run('state.records[0].status'),"pending");
+});
+test("camera photo reading keeps supported originals and rejects invalid or oversized types",async()=>{
+ const app=boot();stage(app,"S01");app.context.FileReader=class{readAsDataURL(){this.result="data:image/jpeg;base64,AAAA";this.onload();}};
+ app.context.small={type:"image/jpeg",name:"photo.jpg",size:100};
+ const result=plain(await app.run('preparePhoto(small)'));assert.deepEqual(result,{data:"data:image/jpeg;base64,AAAA",transformed:false,originalBytes:100});
+ await assert.rejects(app.run('preparePhoto({type:"image/jpeg",name:"huge.jpg",size:30*1024*1024})'),/25 MB/);
+ await assert.rejects(app.run('preparePhoto({type:"image/svg+xml",name:"picture.svg",size:100})'),/格式不支援/);
+});
+test("camera asynchronous selection starts OCR automatically but cancel or invalid source does not erase prior photo",async()=>{
+ const app=boot();stage(app,"S01");app.run('openImportDialog();byId("importDate").value=todayKey();');
+ app.context.FileReader=class{readAsDataURL(){this.result="data:image/jpeg;base64,AAAA";this.onload();}};
+ app.run('byId("importCamera").files=[{type:"image/jpeg",name:"camera.jpg",size:100}];let ocrStarts=0;beginOcr=approved=>{if(approved===true)ocrStarts++;}');
+ await app.run('chooseImportFile("camera","importCamera")');
+ assert.equal(app.run('ocrStarts'),1);assert.equal(app.run('importStep'),2);assert.equal(app.run('importCaptureMode'),"camera");assert.equal(app.run('state.records.length'),0);
+ app.run('byId("importRetake").files=[{type:"image/jpeg",name:"huge.jpg",size:30*1024*1024}]');
+ await app.run('chooseImportFile("camera","importRetake")');assert.equal(app.run('importImageData'),"data:image/jpeg;base64,AAAA");
+ app.run('byId("importRetake").files=[]');await app.run('chooseImportFile("camera","importRetake")');assert.equal(app.run('importImageData'),"data:image/jpeg;base64,AAAA");
+});
