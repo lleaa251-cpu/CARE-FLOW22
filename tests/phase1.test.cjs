@@ -341,3 +341,52 @@ test("competition CSV rows with quoted cells preserve the original and ignore he
   assert.equal(result.events.length,3);assert.equal(result.warnings.length,0);
   assert.equal(result.events.find(r=>r.category==="meal").sourceFragment,doc.split("\n")[2]);
 });
+
+const multiResidentInput={date:DATE,category:"activity",time:"10:20",shared:"團體活動",rows:[{residentId:"L01",time:"",values:{duration:"15",participation:"主動參與"}},{residentId:"L02",time:"10:25",values:{duration:"10",participation:"部分參與"}}]};
+test("UX2 worklist shows actual registered/confirmed counts and unknown-date tasks",()=>{
+  const app=boot();stage(app,"S01");app.run('residentById("L01").dailyPlan=["vital","meal"];renderAll()');assert.match(app.elements.get("worklist").innerHTML,/0\/2 項已登錄/);
+  create(app,{date:app.run("todayKey()")});app.run("renderAll()");assert.match(app.elements.get("worklist").innerHTML,/1\/2 項已登錄・0 項已確認/);
+  assert.match(app.elements.get("worklistTasks").innerHTML,/歷史日期待確認/);assert.equal(app.elements.get("dashboardBatch").hidden,false);
+});
+test("UX2 group sections retain hidden fields and draft values",()=>{
+  const app=boot();stage(app,"S01");app.run('entryExpanded=new Set(["meal"]);renderRecordWorkspace()');const markup=app.elements.get("dailyEntryFields").innerHTML;
+  assert.match(markup,/data-entry-group="meal" open/);assert.match(markup,/data-entry-group="vital" >/);assert.match(markup,/name="sheet-vital-0-systolic"/);
+  setSheet(app,multi);submitSheet(app);assert.equal(app.run('state.records.length'),3);
+});
+test("UX2 batch activity generates individual times, observations, sources and pending states",()=>{
+  const app=boot();stage(app,"S01");app.context.input=multiResidentInput;app.run('state.formDrafts["preserved"]={values:{note:"old draft"}};state.reportHistory["old"]=[{id:"OLD"}];commitBatchRecords(input,"S01")');
+  assert.deepEqual(plain(app.run('state.records.map(r=>[r.residentId,r.time,r.values.duration,r.values.participation,r.status])')),[["L01","10:20","15","主動參與","pending"],["L02","10:25","10","部分參與","pending"]]);
+  assert.equal(app.run('state.rawSources.length'),2);assert.equal(app.run('state.formDrafts.preserved.values.note'),"old draft");assert.equal(app.run('state.reportHistory.old[0].id'),"OLD");
+  assert.equal(app.run('state.records.some(r=>r.residentId==="L03")'),false);
+  assert.equal(app.run('state.records[1].originalValues.duration'),"10");
+});
+test("UX2 meal batch leaves unknown observations missing and never auto-confirms",()=>{
+  const app=boot();stage(app,"S01");app.context.input={date:DATE,category:"meal",time:"12:05",shared:"午餐",rows:[{residentId:"L01",values:{intake:"八成"}},{residentId:"L02",values:{}}]};
+  app.run('commitBatchRecords(input,"S01")');assert.deepEqual(plain(app.run('state.records.map(r=>[r.values.intake,r.values.swallow,r.status])')),[["八成","","pending"],["","","needs_data"]]);
+});
+test("UX2 attendance batch checks duplicate candidates without merging and uses no default transport",()=>{
+  const app=boot();stage(app,"S01");app.context.input={date:DATE,category:"attendance",time:"09:10",shared:"入托簽到",rows:[{residentId:"L01",values:{transport:"交通車搭乘"}},{residentId:"L02",values:{}}]};
+  app.run('commitBatchRecords(input,"S01");commitBatchRecords(input,"S01")');
+  assert.equal(app.run('state.records.length'),4);assert.equal(app.run('state.records[2].status'),"suspected_duplicate");assert.equal(app.run('state.records[3].values.transport'),"");
+  assert.equal(app.run('state.records.some(r=>r.status==="confirmed")'),false);
+});
+test("UX2 batch rejects role, stale owner, unknown resident, empty selection and forged fields",()=>{
+  const app=boot();stage(app,"S01");app.context.input=multiResidentInput;
+  assert.throws(()=>app.run('commitBatchRecords(input,"S02")'),/身分/);
+  for(const x of [{...multiResidentInput,category:"vital"},{...multiResidentInput,rows:[]},{...multiResidentInput,rows:[{residentId:"L999",values:{duration:"1"}}]},{...multiResidentInput,rows:[{residentId:"L01",values:{duration:"1500"}}]},{...multiResidentInput,rows:[{residentId:"L01",values:{duration:"10",participation:"假造"}}]}]){app.context.bad=x;assert.throws(()=>app.run('prepareBatch(bad)'));}
+  app.run('state.currentStaffId="S03"');assert.throws(()=>app.run('prepareBatch(input)'),/角色/);assert.equal(app.run('state.records.length'),0);
+});
+test("UX2 batch storage conflict rolls back atomically",()=>{
+  const app=boot();stage(app,"S01");app.context.input=multiResidentInput;app.run('saveState()');app.storage.set("care-flow-demo-state-v5","other tab");
+  assert.throws(()=>app.run('commitBatchRecords(input,"S01")'));assert.equal(app.run('state.records.length'),0);assert.equal(app.run('state.rawSources.length'),0);assert.equal(app.storage.get("care-flow-demo-state-v5"),"other tab");
+});
+test("UX2 review list keeps original and permissions inside disclosure, mine filter excludes clinical for admin",()=>{
+  const app=boot();stage(app,"S03");create(app);create(app,{category:"meal",time:"12:05",values:{meal:"午餐",intake:"八成"}});
+  app.run('state.reviewDate=todayKey();renderReviewManagement()');let html=app.elements.get("reviewManagement").innerHTML;assert.match(html,/<details class="panel review-list-item/);assert.match(html,/原始資料（唯讀保存）/);assert.match(html,/待具備該分類覆核權限/);
+  app.run('reviewMineOnly=true;renderReviewManagement()');html=app.elements.get("reviewManagement").innerHTML;assert.doesNotMatch(html,/生命徵象/);assert.match(html,/進食與吞嚥/);
+});
+test("UX2 import wizard validates five contest candidates and leaves original text untouched",()=>{
+  const app=boot();stage(app,"S01");app.run('byId("importDate").value=todayKey();byId("importSource").value="paper";byId("loadContestExample").onclick();');
+  assert.equal(app.run('importStep'),2);app.run('renderImportPreview()');assert.equal(app.run('importStep'),3);assert.equal(app.run('importPrepared.records.length'),5);
+  assert.equal(app.run('state.records.length'),0);assert.equal(app.run('byId("importText").value'),app.run('CONTEST_TEXT'));app.run('byId("importBackText").onclick()');assert.equal(app.run('importStep'),2);assert.equal(app.run('importPrepared'),null);
+});
