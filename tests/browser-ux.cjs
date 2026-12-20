@@ -153,15 +153,60 @@ const server=http.createServer((req,res)=>{
     assert.ok(await cameraPage.locator("#importImage").isVisible());
     const sourcePhoto=await cameraPage.locator("#importImage").getAttribute("src");assert.match(sourcePhoto,/^data:image\/jpeg;base64,/);assert.ok(sourcePhoto.length<1500000);
     assert.match(await cameraPage.locator("#importImageInfo").innerText(),/縮圖/);
+    await cameraPage.locator("#importCorrected").fill("09:10 L01 血壓 128/78");
     await cameraPage.locator("#previewImport").click();
     try{await cameraPage.locator("#importStep3").waitFor({state:"visible",timeout:5000});}
     catch(e){console.log("CAMERA PREVIEW DIAGNOSTIC",await cameraPage.evaluate(()=>({status:document.querySelector("#importStatus").textContent,date:document.querySelector("#importDate").value,source:document.querySelector("#importSource").value,text:document.querySelector("#importText").value,corrected:document.querySelector("#importCorrected").value,disabled:document.querySelector("#previewImport").disabled,step:[1,2,3].map(i=>document.querySelector("#importStep"+i).hidden)})));throw e;}
     assert.equal(await cameraPage.locator("#importPreview tbody tr").count(),1,await cameraPage.locator("#importPreview").innerText());
-    assert.match(await cameraPage.locator("#importPreview").innerText(),/128.*76/);
+    assert.match(await cameraPage.locator("#importPreview").innerText(),/128.*78/);
+    await cameraPage.setViewportSize({width:320,height:568});
+    await cameraPage.locator("#openQualityImport").click();
+    assert.match(await cameraPage.locator("#qualityRawText").innerText(),/128\/76/);
+    assert.ok(await cameraPage.locator("#qualityFields").innerText().then(t=>t.includes("76")));
+    const qa=await cameraPage.evaluate(()=>({viewport:innerWidth,doc:document.documentElement.scrollWidth,dialog:document.querySelector(".quality-dialog").getBoundingClientRect().width}));
+    assert.ok(qa.doc<=qa.viewport+1&&qa.dialog<=qa.viewport,JSON.stringify(qa));
+    await cameraPage.locator("#qualityCondition").selectOption("table");
+    await cameraPage.locator("#qualityUseCorrected").click();await cameraPage.locator("#qualityReferenceChecked").check();
+    const qfields=cameraPage.locator("#qualityFields select");assert.equal(await qfields.count(),5);
+    for(let i=0;i<5;i++)await qfields.nth(i).selectOption(i===4?"wrong":"correct");
+    await cameraPage.locator("#qualityMissingFields").fill("L01 脈搏 72");await cameraPage.locator("#qualityWarningCheck").selectOption("wrong");
+    await cameraPage.locator("#qualityComplete").check();await cameraPage.locator("#saveQuality").click();
+    assert.ok(await cameraPage.locator("#qualityDialog").isHidden());assert.match(await cameraPage.locator("#qualityImportSummary").innerText(),/66.7%/);
+    await cameraPage.setViewportSize({width:390,height:844});
     await cameraPage.locator("#importChecked").check();await cameraPage.locator("#commitImport").click();
     const cameraSaved=await cameraPage.evaluate(()=>JSON.parse(localStorage.getItem("care-flow-demo-state-v5")));
     assert.ok(cameraSaved.rawSources.some(e=>e.captureMode==="camera"&&e.originalImage===sourcePhoto&&e.imageTransformed===true&&e.method==="ocr"));
-    assert.ok(cameraSaved.records.some(r=>r.date==="2026-12-18"&&r.status==="pending"&&r.values.systolic==="128"));
+    assert.ok(cameraSaved.records.some(r=>r.date==="2026-12-18"&&r.status==="pending"&&r.values.systolic==="128"&&r.values.diastolic==="78"));
+    const draftAudit=cameraSaved.rawSources.find(e=>e.captureMode==="camera").qualityAudit;
+    assert.equal(draftAudit.counts.fields.correct,4);assert.equal(draftAudit.counts.fields.wrong,1);assert.equal(draftAudit.counts.fields.missing,1);assert.equal(draftAudit.characters.errors,1);
+    const makePhoto=async (color)=>Buffer.from(await cameraPage.evaluate(color=>{const c=document.createElement("canvas");c.width=400;c.height=250;const x=c.getContext("2d");x.fillStyle=color;x.fillRect(0,0,400,250);return c.toDataURL("image/png").split(",")[1]},color),"base64");
+    await cameraPage.locator("#openImport").click();await cameraPage.locator("#importDate").fill("2026-12-17");
+    await cameraPage.locator("#importCamera").setInputFiles({name:"older.png",mimeType:"image/png",buffer:await makePhoto("#eeeeee")});
+    await cameraPage.waitForFunction(()=>document.querySelector("#importText").value.includes("128/76"));
+    await cameraPage.locator("#previewImport").click();await cameraPage.locator("#importChecked").check();await cameraPage.locator("#commitImport").click();
+    await cameraPage.locator('.mobile-nav-item[data-view=dashboard]').click();await cameraPage.locator("#qualityDisclosure>summary").click();
+    assert.match(await cameraPage.locator("#qualityMetrics").innerText(),/1 \/ 2 份照片已檢測/);
+    await cameraPage.locator("[data-quality-source]").click();
+    async function fillAudit(page){
+      await page.locator("#qualityCondition").selectOption("normal");
+      const fields=page.locator("#qualityFields select");
+      for(let i=0;i<await fields.count();i++)await fields.nth(i).selectOption("correct");
+      await page.locator("#qualityWarningCheck").selectOption("correct");await page.locator("#qualityComplete").check();
+    }
+    await fillAudit(cameraPage);await cameraPage.locator("#saveQuality").click();assert.match(await cameraPage.locator("#qualityMetrics").innerText(),/2 \/ 2 份照片已檢測/);
+    let beforeQualityOnly=await cameraPage.evaluate(()=>JSON.parse(localStorage.getItem("care-flow-demo-state-v5")));
+    await cameraPage.locator('.mobile-nav-item[data-view=record]').click();await cameraPage.locator("#openImport").click();
+    await cameraPage.locator("#importCamera").setInputFiles({name:"quality-only.png",mimeType:"image/png",buffer:await makePhoto("#dddddd")});
+    await cameraPage.waitForFunction(()=>document.querySelector("#importText").value.includes("128/76"));
+    await cameraPage.locator("#previewImport").click();await cameraPage.locator("#openQualityImport").click();await fillAudit(cameraPage);
+    await cameraPage.locator("#saveQualityOnly").click();
+    assert.match(await cameraPage.locator("#qualityMetrics").innerText(),/3 \/ 3 份照片已檢測/);
+    const afterQualityOnly=await cameraPage.evaluate(()=>JSON.parse(localStorage.getItem("care-flow-demo-state-v5")));
+    assert.deepEqual(afterQualityOnly.records,beforeQualityOnly.records);
+    assert.equal(afterQualityOnly.rawSources.length,beforeQualityOnly.rawSources.length);
+    assert.equal(afterQualityOnly.qualitySamples.length,1);
+    await cameraPage.reload();await cameraPage.locator("#qualityDisclosure>summary").click();assert.match(await cameraPage.locator("#qualityMetrics").innerText(),/3 \/ 3 份照片已檢測/);
+    console.log("PASS: OCR quality audit, uncorrected baseline, missing-field penalty, historic photo audit, quality-only mode and reload persistence");
     await cameraPage.close();
     // Responsive layout acceptance: multiple phone and tablet sizes (including landscape).
     const sizes=[[320,568],[360,800],[390,844],[430,932],[600,800],[667,375],[768,1024],[900,1200]];
@@ -191,6 +236,7 @@ const server=http.createServer((req,res)=>{
       else {await rp.locator("#mobileStaff").click();if(await rp.locator("[data-login=S01]").count())await rp.locator("[data-login=S01]").click();await mobileNav("dashboard");}
       const tag=width+"x"+height;
       await verify(tag+" dashboard");
+      await rp.locator("#qualityDisclosure>summary").click();await verify(tag+" quality dashboard");
       await rp.locator("#attendanceDisclosure>summary").click();await rp.locator("#progressDisclosure>summary").click();await rp.locator("#statisticsDisclosure>summary").click();await verify(tag+" expanded dashboard");
       await mobileNav("residents");await verify(tag+" residents");
       await mobileNav("record");await rp.locator("#toggleEntrySections").click();await verify(tag+" expanded entry");

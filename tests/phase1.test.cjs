@@ -486,3 +486,63 @@ test("camera asynchronous selection starts OCR automatically but cancel or inval
  await app.run('chooseImportFile("camera","importRetake")');assert.equal(app.run('importImageData'),"data:image/jpeg;base64,AAAA");
  app.run('byId("importRetake").files=[]');await app.run('chooseImportFile("camera","importRetake")');assert.equal(app.run('importImageData'),"data:image/jpeg;base64,AAAA");
 });
+
+test("OCR character score counts substitutions insertions deletions and ignores whitespace; no reference is unmeasured",()=>{
+  assert.deepEqual(Core.characterQuality("L01 09:10","L01\n09:10"),{reference:8,errors:0});
+  assert.deepEqual(Core.characterQuality("128/76","128/78"),{reference:6,errors:1});
+  assert.deepEqual(Core.characterQuality("ABXCD","ABCD"),{reference:4,errors:1});
+  assert.deepEqual(Core.characterQuality("","ABC"),{reference:3,errors:3});
+  assert.equal(Core.characterQuality("ABC",""),null);
+  assert.throws(()=>Core.characterQuality("A".repeat(4001),"A"),/4,000/);
+});
+function qualityInput(app,fields={}){app.context.qualityInputArgs={date:COMPETITION_DATE,source:"paper",method:"ocr",captureMode:"camera",originalImage:"data:image/jpeg;base64,AAAA",text:CASES.join("\n"),...fields};return app.run("prepareImport(qualityInputArgs)");}
+function qualityDraftFor(app,prepared,overrides={}){
+  app.context.qualityPrepared=prepared;
+  return {condition:"normal",reference:prepared.entry.text,referenceChecked:true,decisions:Array(app.run("qualityCandidates(qualityPrepared.entry).fields.length")).fill("correct"),missingIds:"",missingFields:"",warningCheck:"correct",complete:true,...overrides};
+}
+test("quality audit uses four competition cases, measures 22 original fields and never invents values for repeat measurement",()=>{
+  const app=boot();stage(app,"S01");const p=qualityInput(app),draft=qualityDraftFor(app,p);
+  assert.equal(draft.decisions.length,22);app.context.qualityDraftTest=draft;
+  const result=plain(app.run("commitPreparedImport(qualityPrepared,qualityDraftTest)"));
+  assert.equal(result.entry.qualityAudit.counts.fields.correct,22);assert.equal(result.entry.qualityAudit.counts.identity.correct,5);
+  assert.equal(result.entry.qualityAudit.characters.errors,0);assert.equal(result.records.length,5);assert.ok(result.records.every(r=>r.status!=="confirmed"));
+  assert.deepEqual(result.records.find(r=>r.time==="14:30").values,{});assert.equal(result.records.find(r=>r.time==="14:30").status,"needs_data");
+  const reload=boot(Object.fromEntries(app.storage));assert.equal(reload.run("state.rawSources[0].qualityAudit.counts.fields.correct"),22);assert.match(reload.elements.get("qualityMetrics").innerHTML,/100\.0%/);
+});
+test("quality scores original OCR, counts incorrect extra and missing fields; partial checks rejected",()=>{
+  const app=boot();stage(app,"S01");
+  const p=qualityInput(app,{text:"09:10 L01 血壓 128/76",reviewedText:"09:10 L01 血壓 128/78"});
+  const draft=qualityDraftFor(app,p,{reference:p.entry.reviewedText,decisions:["correct","correct","correct","extra","wrong"],missingIds:"14:30 L02",missingFields:"14:30 時間\n14:30 分類",warningCheck:"wrong"});
+  app.context.qualityDraftTest=draft;
+  const audit=plain(app.run("buildQualityAudit(qualityPrepared.entry,qualityDraftTest)"));
+  assert.equal(audit.fields.find(f=>f.key==="diastolic").value,"76");
+  assert.deepEqual(audit.counts.fields,{correct:3,wrong:1,extra:1,missing:3});assert.deepEqual(audit.counts.identity,{correct:1,wrong:0,extra:0,missing:1});
+  assert.equal(audit.characters.errors,1);assert.equal(Core.qualityRate(audit.counts.fields),37.5);
+  assert.throws(()=>app.run('buildQualityAudit(qualityPrepared.entry,{...qualityDraftTest,decisions:[]})'),/判定/);
+  assert.throws(()=>app.run('buildQualityAudit(qualityPrepared.entry,{...qualityDraftTest,referenceChecked:false})'),/逐字/);
+  assert.throws(()=>app.run('buildQualityAudit(qualityPrepared.entry,{...qualityDraftTest,complete:false})'),/完成品質/);
+  const result=plain(app.run("commitPreparedImport(qualityPrepared,qualityDraftTest)"));
+  assert.equal(result.records[0].values.diastolic,"78");assert.equal(result.entry.text,p.entry.text);assert.equal(result.entry.qualityAudit.fields.find(f=>f.key==="diastolic").value,"76");
+});
+test("failed extraction scored zero, old photos unassessed, text-only imports excluded",()=>{
+  const app=boot();stage(app,"S01");
+  const p=qualityInput(app,{text:"LO1 09:10 128/76",reviewedText:"L01 09:10 血壓 128/76"});
+  const draft=qualityDraftFor(app,p,{reference:p.entry.reviewedText,missingIds:"L01",missingFields:"09:10\n生命徵象\n收縮壓128\n舒張壓76",warningCheck:"correct"});
+  assert.equal(draft.decisions.length,0);app.context.qualityDraftTest=draft;
+  const a=plain(app.run("buildQualityAudit(qualityPrepared.entry,qualityDraftTest)"));
+  assert.equal(Core.qualityRate(a.counts.fields),0);assert.equal(Core.qualityRate(a.counts.identity),0);
+  assert.throws(()=>app.run('buildQualityAudit({...qualityPrepared.entry,method:"text"},qualityDraftTest)'),/原圖/);
+  const old=importDoc(app,{text:CASES[0],originalImage:"data:image/jpeg;base64,BBBB",method:"ocr"});
+  assert.equal(old.entry.qualityAudit,undefined);app.run("renderQualityDashboard()");
+  assert.match(app.elements.get("qualityMetrics").innerHTML,/0 \/ 1 份照片已檢測/);assert.match(app.elements.get("qualityMetrics").innerHTML,/尚無資料/);
+});
+test("quality aggregation is weighted, deduplicates identical photos, and keeps data schema",()=>{
+  const app=boot();stage(app,"S01");const p=qualityInput(app,{text:"09:10 L01 血壓 128/76"});
+  app.context.qualityDraftTest=qualityDraftFor(app,p,{reference:"",referenceChecked:false,decisions:["correct","correct","correct","correct","wrong"],warningCheck:"na"});
+  const result=plain(app.run("commitPreparedImport(qualityPrepared,qualityDraftTest)"));
+  app.run('state.qualitySamples=[{...state.rawSources[0],id:"QTEST",qualityOnly:true}];renderQualityDashboard()');
+  assert.equal(app.run("qualitySources().length"),1);assert.equal(app.run("state.schemaVersion"),6);assert.equal(app.run("state.records.length"),1);
+  const a=Core.qualityAggregate([result.entry.qualityAudit,{...result.entry.qualityAudit,counts:{fields:{correct:1,wrong:0,extra:0,missing:0},identity:{correct:0,wrong:0,extra:0,missing:0}}}]);
+  assert.equal(Core.qualityRate(a.fields),100*5/6);assert.equal(a.characters.reference,0);assert.equal(a.warnings.total,0);
+  assert.throws(()=>app.run('commitPreparedImport(prepareImport({...qualityPrepared.entry,date:"2026-12-18"}),qualityDraftTest)'),/相同照片/);
+});

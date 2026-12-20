@@ -181,5 +181,45 @@
     }
     return {attended:attended.size,inCenter:[...last.values()].filter(Boolean).length};
   }
-  return {TZ, text, known, dateKey, clockTime, validDate,validTime,validation,equivalent,duplicateCandidates,possibleDuplicates,nearbyEvents,primaryContains,parseRaw,parseDocument,normalizeTime,timeAt,effectiveRecords,actualAttendance};
+  // OCR quality: exact character edit distance on NFC text, excluding whitespace.
+  // Bound the work; never silently truncate a reference or claim an unmeasured score.
+  function characterQuality(raw,reference){
+    const chars=s=>Array.from(String(s??"").normalize("NFC").replace(/\s/gu,""));
+    const expected=chars(reference),actual=chars(raw);
+    if(!expected.length)return null;
+    if(expected.length>4000||actual.length>4000)throw Error("文字比對最多 4,000 個非空白字元，請以較小文件檢測，或略過文字準確率。");
+    let prev=Uint32Array.from({length:actual.length+1},(_,i)=>i),next=new Uint32Array(actual.length+1);
+    for(let i=1;i<=expected.length;i++){
+      next[0]=i;
+      for(let j=1;j<=actual.length;j++)next[j]=Math.min(prev[j]+1,next[j-1]+1,prev[j-1]+(expected[i-1]===actual[j-1]?0:1));
+      [prev,next]=[next,prev];
+    }
+    return {reference:expected.length,errors:prev[actual.length]};
+  }
+  function qualityCounts(fields,decisions,missingIds,missingFields){
+    if(!Array.isArray(fields)||!Array.isArray(decisions)||fields.length!==decisions.length||decisions.some(v=>!["correct","wrong","extra"].includes(v)))throw Error("請完成每個擷取欄位的人工判定。");
+    if(!Array.isArray(missingIds)||!Array.isArray(missingFields))throw Error("漏擷取資料格式不正確。");
+    const bucket=()=>({correct:0,wrong:0,extra:0,missing:0});
+    const all=bucket(),identity=bucket();
+    fields.forEach((field,i)=>{all[decisions[i]]++;if(field.key==="residentId")identity[decisions[i]]++;});
+    all.missing=missingIds.length+missingFields.length;identity.missing=missingIds.length;
+    return {fields:all,identity};
+  }
+  const qualityTotal=b=>b.correct+b.wrong+b.extra+b.missing;
+  const qualityRate=b=>qualityTotal(b)?100*b.correct/qualityTotal(b):null;
+  function qualityAggregate(audits){
+    const aggregate={samples:0,fields:{correct:0,wrong:0,extra:0,missing:0},identity:{correct:0,wrong:0,extra:0,missing:0},characters:{reference:0,errors:0,samples:0},warnings:{correct:0,total:0}};
+    for(const a of audits){
+      if(!a||a.version!==1||!a.counts||!["correct","wrong","na"].includes(a.warningCheck))continue;
+      const buckets=[a.counts.fields,a.counts.identity];
+      if(buckets.some(b=>!b||["correct","wrong","extra","missing"].some(k=>!Number.isSafeInteger(b[k])||b[k]<0)))continue;
+      aggregate.samples++;
+      ["fields","identity"].forEach(k=>Object.keys(aggregate[k]).forEach(n=>aggregate[k][n]+=a.counts[k][n]));
+      const c=a.characters;
+      if(c&&Number.isSafeInteger(c.reference)&&c.reference>0&&Number.isSafeInteger(c.errors)&&c.errors>=0){aggregate.characters.reference+=c.reference;aggregate.characters.errors+=c.errors;aggregate.characters.samples++;}
+      if(a.warningCheck!=="na"){aggregate.warnings.total++;if(a.warningCheck==="correct")aggregate.warnings.correct++;}
+    }
+    return aggregate;
+  }
+  return {characterQuality,qualityCounts,qualityTotal,qualityRate,qualityAggregate,TZ, text, known, dateKey, clockTime, validDate,validTime,validation,equivalent,duplicateCandidates,possibleDuplicates,nearbyEvents,primaryContains,parseRaw,parseDocument,normalizeTime,timeAt,effectiveRecords,actualAttendance};
 });
