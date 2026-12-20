@@ -85,7 +85,7 @@ function ensureQrIds(residents,seed=false){
 }
 
 function freshState() {
-  const fresh=clone(initialState);fresh.schemaVersion=SCHEMA_VERSION;fresh.reportDate=todayKey();fresh.recordDate=todayKey();fresh.reviewDate=todayKey();fresh.reportHistory={};fresh.legacyDrafts={};fresh.rawSources=[];fresh.formDrafts={};fresh.planEvents=[];fresh.followupTasks=[];fresh.attendanceNotes=[];fresh.handoffEntries=[];
+  const fresh=clone(initialState);fresh.schemaVersion=SCHEMA_VERSION;fresh.reportDate=todayKey();fresh.recordDate=todayKey();fresh.reviewDate=todayKey();fresh.reportHistory={};fresh.legacyDrafts={};fresh.rawSources=[];fresh.qualitySamples=[];fresh.formDrafts={};fresh.planEvents=[];fresh.followupTasks=[];fresh.attendanceNotes=[];fresh.handoffEntries=[];
   fresh.residents=fresh.residents.map(r=>({...r,dailyPlans:{}}));ensureQrIds(fresh.residents,true);
   fresh.records=fresh.records.map(r=>({...r,date:todayKey(),createdAt:new Date().toISOString(),source:"manual",originalValues:clone(r.values),originalNote:r.note,originalDate:todayKey(),originalTime:r.time,originalResidentId:r.residentId,originalStaffId:r.staffId,revisionHistory:[],completenessIssues:issuesFor({...r,date:todayKey()}),completenessStatus:r.status==="needs_data"?"missing":"complete",duplicateStatus:"unchecked",reviewStatus:r.status==="confirmed"?"confirmed":"pending",duplicateDistinctWith:[]}));
   return fresh;
@@ -102,7 +102,7 @@ function migrateState(saved) {
   saved.selectedResidentId=saved.residents.some(r=>r.id===saved.selectedResidentId)?saved.selectedResidentId:saved.residents[0].id;
   saved.reportResidentId=saved.residents.some(r=>r.id===saved.reportResidentId)?saved.reportResidentId:saved.residents[0].id;
   saved.activeCategory=categoryMeta[saved.activeCategory]?saved.activeCategory:"vital";
-  saved.rawSources=saved.rawSources||[];saved.reportVersions=saved.reportVersions||{};saved.reportHistory=saved.reportHistory||{};saved.planEvents=saved.planEvents||[];
+  saved.rawSources=saved.rawSources||[];saved.qualitySamples=Array.isArray(saved.qualitySamples)?saved.qualitySamples:[];saved.reportVersions=saved.reportVersions||{};saved.reportHistory=saved.reportHistory||{};saved.planEvents=saved.planEvents||[];
   saved.formDrafts=saved.formDrafts||{};saved.legacyDrafts=saved.legacyDrafts||{};saved.followupTasks=Array.isArray(saved.followupTasks)?saved.followupTasks:[];saved.attendanceNotes=Array.isArray(saved.attendanceNotes)?saved.attendanceNotes:[];saved.handoffEntries=Array.isArray(saved.handoffEntries)?saved.handoffEntries:[];
   if(old){saved.legacyDrafts={...saved.formDrafts,...saved.legacyDrafts};saved.formDrafts={};}
   saved.reportDate=CareCore.validDate(saved.reportDate)?saved.reportDate:todayKey();
@@ -332,10 +332,170 @@ function prepareImport(input){
   records.forEach(r=>markStatus(r,pool));
   return {entry,records};
 }
-function commitPreparedImport(prepared){
+// Independent quality auditing: original OCR (never the corrected import) is the prediction.
+const qualityConditions={normal:"一般／光線充足",dim:"光線不足",angle:"傾斜拍攝",handwritten:"手寫文字",table:"複雜表格",shadow:"陰影／摺痕",other:"其他情境"};
+let qualityContext=null,qualityDraft=null,qualitySaving=false;
+const qualityKeys=new WeakMap();
+const qualityEligible=raw=>raw?.method==="ocr"&&safeImage(raw.originalImage);
+// Content fingerprint for duplicate sample accounting, not an authentication hash.
+function qualityPhotoKey(raw){
+  if(raw.qualityOnly&&raw.qualityPhotoKey)return raw.qualityPhotoKey;
+  if(qualityKeys.has(raw))return qualityKeys.get(raw);
+  const data=raw.originalImage||"";let a=2166136261,b=0x9e3779b9;
+  for(let i=0;i<data.length;i++){const c=data.charCodeAt(i);a=Math.imul(a^c,16777619);b=Math.imul(b^(c+i),0x85ebca6b);}
+  const key=data.length+"-"+(a>>>0).toString(16)+"-"+(b>>>0).toString(16);qualityKeys.set(raw,key);return key;
+}
+async function qualityTestThumbnail(data){
+  if(data.length<=40000)return data;
+  const image=await new Promise((resolve,reject)=>{const i=new Image();i.onload=()=>resolve(i);i.onerror=()=>reject(Error("無法產生品質測試縮圖，請保留原照片並重新選擇。"));i.src=data;});
+  const canvas=document.createElement("canvas"),ctx=canvas.getContext("2d",{alpha:false});
+  if(!ctx||!image.naturalWidth||!image.naturalHeight)throw Error("裝置無法產生品質測試縮圖。");
+  let scale=Math.min(1,720/Math.max(image.naturalWidth,image.naturalHeight));
+  for(let i=0;i<6;i++){
+    canvas.width=Math.max(1,Math.round(image.naturalWidth*scale));canvas.height=Math.max(1,Math.round(image.naturalHeight*scale));ctx.fillStyle="#fff";ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(image,0,0,canvas.width,canvas.height);
+    const result=canvas.toDataURL("image/jpeg",.65);if(safeImage(result)&&result.length<=45000){canvas.width=1;canvas.height=1;return result;}scale*=.7;
+  }
+  throw Error("無法縮小品質測試照片，請改用較小照片。");
+}
+function qualitySources(){
+  const unique=new Map();
+  for(const raw of [...state.rawSources,...state.qualitySamples].filter(qualityEligible)){
+    const key=qualityPhotoKey(raw),old=unique.get(key);
+    if(!old||(!old.qualityAudit&&raw.qualityAudit))unique.set(key,raw);
+  }
+  return [...unique.values()];
+}
+function qualityAlreadyAudited(raw){return qualitySources().some(x=>qualityPhotoKey(x)===qualityPhotoKey(raw)&&x.qualityAudit);}
+function qualityCanAssess(raw){return state.signedIn&&canImportSources()&&qualityEligible(raw)&&(raw.enteredBy===state.currentStaffId||rolePermissions().review)&&!qualityAlreadyAudited(raw);}
+function qualityCandidates(raw){
+  const result=CareCore.parseDocument({date:raw.date,text:raw.text,reviewedText:null},state.residents.map(r=>r.id));
+  const fields=[],warnings=[...result.warnings];
+  for(const [index,event] of result.events.entries()){
+    const group="第 "+(index+1)+" 筆｜"+(event.residentId||"未辨識")+"・"+displayTime(event.time)+"・"+categoryMeta[event.category].title;
+    const add=(key,label,value)=>{if(String(value??"").trim())fields.push({event:index+1,group,key,label,value:String(value)});};
+    add("residentId","長者編號",event.residentId);add("time","實際時間",event.time);add("category","紀錄類別",categoryMeta[event.category].title);
+    for(const [key,value] of Object.entries(event.values||{}))add(key,categoryMeta[event.category].fields.find(f=>f[0]===key)?.[1]||key,value);
+    // Generated explanations/notes are not OCR fields and are not credited as recognized.
+    for(const issue of issuesFor(event))warnings.push(group+"："+issue);
+  }
+  return {fields,warnings:[...new Set(warnings)]};
+}
+function qualityMissingLines(value){
+  const lines=String(value??"").split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
+  if(lines.length>100||lines.some(s=>s.length>240))throw Error("每類漏擷取最多 100 行，每行最多 240 字，請拆分文件檢測。");
+  return lines;
+}
+function buildQualityAudit(raw,draft){
+  if(!qualityEligible(raw)||!draft?.complete)throw Error("請確認原圖，完成品質核對後再保存。");
+  if(!Object.hasOwn(qualityConditions,draft.condition)||!["correct","wrong","na"].includes(draft.warningCheck))throw Error("請選擇拍攝情境及缺漏提示判定。");
+  const {fields,warnings}=qualityCandidates(raw);
+  const missingIds=qualityMissingLines(draft.missingIds),missingFields=qualityMissingLines(draft.missingFields);
+  const counts=CareCore.qualityCounts(fields,draft.decisions,missingIds,missingFields);
+  const reference=String(draft.reference??"");
+  if(reference.trim()&&!draft.referenceChecked)throw Error("請確認逐字核對過完整原圖文字，才能計算文字準確率。");
+  const characters=CareCore.characterQuality(raw.text,reference);
+  if(reference.trim()&&!characters)throw Error("文字基準不能只有空白。");
+  if(!characters&&!CareCore.qualityTotal(counts.fields)&&draft.warningCheck==="na")throw Error("此次沒有可計算的項目，請先核對照片。");
+  return {version:1,at:new Date().toISOString(),by:state.currentStaffId,condition:draft.condition,reference:characters?reference:null,characters,fields:fields.map((f,i)=>({...f,decision:draft.decisions[i]})),missingIds,missingFields,counts,warningCheck:draft.warningCheck,warnings};
+}
+function qualityPct(value){return value===null||!Number.isFinite(value)?"尚無資料":value.toFixed(1)+"%";}
+function qualityCharacterRate(c){return c.reference?Math.max(0,100*(1-c.errors/c.reference)):null;}
+function qualitySummary(a){
+  return "欄位 "+qualityPct(CareCore.qualityRate(a.counts.fields))+"｜長者 "+qualityPct(CareCore.qualityRate(a.counts.identity))+"｜文字 "+qualityPct(a.characters?qualityCharacterRate(a.characters):null);
+}
+function renderQualityImport(){
+  const eligible=qualityEligible(importPrepared?.entry);
+  byId("qualityImportPanel").hidden=!eligible;
+  byId("removeQualityDraft").hidden=!qualityDraft;
+  byId("openQualityImport").textContent=qualityDraft?"重新核對品質":"檢測辨識品質";
+  byId("openQualityImport").disabled=eligible&&qualityAlreadyAudited(importPrepared.entry);
+  byId("qualityImportSummary").textContent=qualityDraft?"已完成檢測，匯入時一併保存。"+qualitySummary(buildQualityAudit(importPrepared.entry,qualityDraft)):eligible&&qualityAlreadyAudited(importPrepared.entry)?"此張相同照片已有品質檢測，不重複計算。":"選填：依原始照片逐項檢測；不會將照護紀錄自動確認。";
+}
+function closeQualityDialog(){
+  qualityContext=null;byId("qualityDialog").classList.add("hidden");byId("qualityImage").removeAttribute?.("src");
+}
+function openQualityDialog(raw,kind){
+  if(!qualityCanAssess(raw)||raw.qualityAudit)return showToast("此身分無法檢測該照片，或此照片已完成檢測。");
+  if(kind==="import"&&(!importPrepared||JSON.stringify(importInput())!==importStamp))return showToast("預覽已變更，請重新擷取。");
+  qualityContext={raw,kind,stamp:kind==="import"?importStamp:null,owner:state.currentStaffId};
+  const {fields,warnings}=qualityCandidates(raw),draft=kind==="import"?qualityDraft:null;
+  byId("qualityImage").src=raw.originalImage;
+  byId("qualityRawText").textContent=raw.text||"OCR 已執行，但未辨識出文字。";
+  byId("qualityUseCorrected").disabled=!raw.reviewedText?.trim();
+  byId("qualityUseRaw").disabled=!raw.text?.trim();
+  byId("qualityCondition").value=draft?.condition||"";
+  byId("saveQuality").textContent=kind==="import"?"暫存品質檢測，返回匯入":"保存品質檢測";byId("saveQualityOnly").hidden=kind!=="import";
+  byId("qualityReference").value=draft?.reference||"";byId("qualityReferenceChecked").checked=Boolean(draft?.referenceChecked);
+  byId("qualityMissingIds").value=draft?.missingIds||"";byId("qualityMissingFields").value=draft?.missingFields||"";
+  byId("qualityWarningCheck").value=draft?.warningCheck||"";byId("qualityComplete").checked=Boolean(draft?.complete);
+  byId("qualityFields").innerHTML=fields.length?fields.map((f,i)=>(i===0||fields[i-1].event!==f.event?'<h5 class="quality-event">'+escapeHtml(f.group)+'</h5>':"")+'<label class="quality-field-row"><span><b>'+escapeHtml(f.label)+'</b><span class="quality-value">'+escapeHtml(f.value)+'</span></span><select name="quality-field-'+i+'" aria-label="'+escapeHtml(f.group+" "+f.label+"判定")+'" required><option value="">請判定</option>'+[["correct","正確"],["wrong","值錯誤"],["extra","多擷取"]].map(([v,t])=>'<option value="'+v+'" '+(draft?.decisions?.[i]===v?"selected":"")+'>'+t+'</option>').join("")+'</select></label>').join(""):'<p class="inline-notice">原始 OCR 未成功擷取任何欄位。請依原圖列出漏擷取項目，才能反映失敗結果。</p>';
+  byId("qualityWarnings").innerHTML=warnings.length?'<ul>'+warnings.map(w=>'<li>'+escapeHtml(w)+'</li>').join("")+'</ul>':"<p>系統未提出缺漏提示。</p>";
+  byId("qualityResult").textContent="";byId("qualityDialog").classList.remove("hidden");
+}
+function readQualityDraft(form,raw){
+  const n=qualityCandidates(raw).fields.length,data=new FormData(form);
+  return {condition:byId("qualityCondition").value,reference:byId("qualityReference").value,referenceChecked:byId("qualityReferenceChecked").checked,decisions:Array.from({length:n},(_,i)=>String(data.get("quality-field-"+i)||"")),missingIds:byId("qualityMissingIds").value,missingFields:byId("qualityMissingFields").value,warningCheck:byId("qualityWarningCheck").value,complete:byId("qualityComplete").checked};
+}
+async function submitQuality(event){
+  event.preventDefault();if(qualitySaving)return;const context=qualityContext;
+  try{
+    if(!context||context.owner!==state.currentStaffId||!qualityCanAssess(context.raw))throw Error("身分或來源已變更，請重新開啟檢測。");
+    const draft=readQualityDraft(event.currentTarget,context.raw),audit=buildQualityAudit(context.raw,draft);
+    if(context.kind==="import"){
+      if(context.stamp!==importStamp||!importPrepared||JSON.stringify(importInput())!==importStamp)throw Error("匯入預覽已變更，請重新擷取。");
+      if(event.submitter?.id==="saveQualityOnly"){
+        const before=state.qualitySamples;
+        qualitySaving=true;byId("saveQuality").disabled=true;byId("saveQualityOnly").disabled=true;
+        const thumbnail=await qualityTestThumbnail(context.raw.originalImage);
+        if(qualityContext!==context||context.owner!==state.currentStaffId||!qualityCanAssess(context.raw)||context.stamp!==importStamp)throw Error("品質檢測已變更，請重新操作。");
+        const sample={...context.raw,id:uid("QTEST"),qualityOnly:true,qualityPhotoKey:qualityPhotoKey(context.raw),originalImage:thumbnail,qualityAudit:audit};
+        state.qualitySamples=[...before,sample];
+        try{saveState();}catch(e){state.qualitySamples=before;throw e;}
+        closeQualityDialog();closeImportDialog(true);navigate("dashboard",true);byId("qualityDisclosure").open=true;
+        showToast("已保存品質測試，未新增任何照護紀錄。");
+      }else{qualityDraft=draft;closeQualityDialog();renderQualityImport();showToast("品質檢測已暫存，將與原始來源一起保存。");}
+    }else{
+      const raw=state.rawSources.find(r=>r.id===context.raw.id);
+      if(!raw||raw!==context.raw||raw.qualityAudit)throw Error("此來源已變更或已檢測。");
+      raw.qualityAudit=audit;
+      try{saveState();}catch(e){delete raw.qualityAudit;throw e;}
+      closeQualityDialog();renderQualityDashboard();showToast("已保存品質檢測，未變更照護紀錄。");
+    }
+  }catch(e){if(qualityContext===context)byId("qualityResult").textContent=String(e.message||e);}finally{qualitySaving=false;byId("saveQuality").disabled=false;byId("saveQualityOnly").disabled=false;}
+}
+function qualitySavedDetails(raw,a){
+  if(!state.signedIn||!(raw.enteredBy===state.currentStaffId||rolePermissions().review||a.by===state.currentStaffId))return "";
+  const decision={correct:"正確",wrong:"值錯誤",extra:"多擷取"};
+  const fields=Array.isArray(a.fields)?a.fields:[];
+  return '<details class="quality-saved-detail"><summary>檢視核對明細</summary><p>缺漏提示：'+({correct:"正確",wrong:"錯誤／漏報／誤報",na:"未計入"}[a.warningCheck]||"未計入")+'</p>'+
+    (fields.length?'<ul>'+fields.map(f=>'<li>'+escapeHtml(f.group+"｜"+f.label+"："+f.value+"（"+(decision[f.decision]||"未判定")+"）")+'</li>').join("")+'</ul>':"<p>沒有擷取欄位。</p>")+
+    ((a.missingIds||[]).length||(a.missingFields||[]).length?'<p>漏擷取項目：</p><ul>'+[...(a.missingIds||[]),...(a.missingFields||[])].map(f=>'<li>'+escapeHtml(f)+'</li>').join("")+'</ul>':"")+
+    (a.reference?'<p class="source-text">人工文字基準：'+escapeHtml(a.reference)+'</p>':"")+'</details>';
+}
+function renderQualityDashboard(){
+  const sources=qualitySources();
+  const audits=sources.map(r=>r.qualityAudit).filter(Boolean),a=CareCore.qualityAggregate(audits);
+  const fieldTotal=CareCore.qualityTotal(a.fields),idTotal=CareCore.qualityTotal(a.identity);
+  byId("qualityHeadline").textContent=a.samples?"已檢測 "+a.samples+" 份":"尚未檢測";
+  const metric=(title,value,detail)=>'<div class="quality-metric"><span>'+title+'</span><strong>'+qualityPct(value)+'</strong><small>'+detail+'</small></div>';
+  byId("qualityMetrics").innerHTML='<div class="quality-sample-count"><b>'+a.samples+' / '+sources.length+' 份照片已檢測</b><span>'+Math.max(0,sources.length-a.samples)+' 份未檢測・相同影像指紋只計一次</span></div>'+
+    metric("文字辨識準確率",qualityCharacterRate(a.characters),a.characters.reference?a.characters.errors+' 次字元編輯 / '+a.characters.reference+' 基準字元・'+a.characters.samples+' 份':"未提供逐字核對基準")+
+    metric("欄位擷取準確率",CareCore.qualityRate(a.fields),a.fields.correct+' / '+fieldTotal+' 項正確')+
+    metric("長者識別準確率",CareCore.qualityRate(a.identity),a.identity.correct+' / '+idTotal+' 項正確')+
+    metric("缺漏提示準確率",a.warnings.total?100*a.warnings.correct/a.warnings.total:null,a.warnings.correct+' / '+a.warnings.total+' 份判定正確')+
+    '<div class="quality-breakdown"><b>欄位判定：</b>正確 '+a.fields.correct+'・錯誤 '+a.fields.wrong+'・多擷取 '+a.fields.extra+'・漏擷取 '+a.fields.missing+'<p>欄位準確率＝正確 ÷（正確＋錯誤＋多擷取＋漏擷取）。文字準確率＝1－字元編輯距離／基準字元數（最低 0%）。</p></div>';
+  byId("qualityConditions").innerHTML=a.samples?'<h4>各拍攝情境</h4><div class="quality-condition-grid">'+Object.entries(qualityConditions).map(([k,label])=>{const g=CareCore.qualityAggregate(audits.filter(x=>x.condition===k));return g.samples?'<div><b>'+label+'</b><span>'+g.samples+' 份｜欄位 '+qualityPct(CareCore.qualityRate(g.fields))+'｜文字 '+qualityPct(qualityCharacterRate(g.characters))+'</span></div>':"";}).join("")+'</div>':"";
+  byId("qualityHistory").innerHTML=sources.length?sources.slice().reverse().map(r=>{
+    const check=r.qualityAudit,valid=check&&CareCore.qualityAggregate([check]).samples;
+    return '<article class="quality-history-row"><div><b>'+escapeHtml(formatDate(r.date))+'｜'+(r.captureMode==="camera"?"手機相機":"照片匯入")+(r.qualityOnly?"・僅品質測試":"")+'</b><small>'+escapeHtml(r.fileName||r.id)+'</small>'+(valid?'<span class="quality-status good">已檢測</span><p>'+escapeHtml(qualitySummary(check))+'</p><small>'+escapeHtml(qualityConditions[check.condition]||"未標示情境")+'｜'+escapeHtml(staffById(check.by).name)+'｜'+escapeHtml(formatTimestamp(check.at))+'</small>'+qualitySavedDetails(r,check):'<span class="quality-status pending">尚未檢測</span>')+'</div>'+(!check&&qualityCanAssess(r)?'<button type="button" class="secondary-button" data-quality-source="'+escapeHtml(r.id)+'">開始檢測</button>':"")+'</article>';
+  }).join(""):'<p class="workspace-empty">尚無已保存的 OCR 照片。從新增照護紀錄拍照辨識後，即可按原圖進行檢測。</p>';
+  all("[data-quality-source]").forEach(b=>b.onclick=()=>{const raw=state.rawSources.find(r=>r.id===b.dataset.qualitySource);if(raw)openQualityDialog(raw,"history");});
+}
+function commitPreparedImport(prepared,auditDraft=null){
   if(!canImportSources()||!prepared||prepared.entry.enteredBy!==state.currentStaffId)throw Error("匯入身分或預覽已變更，請重新擷取。");
   // Revalidate against the current state and persist source + draft records in a single write.
   const next=prepareImport(prepared.entry);
+  if(auditDraft){if(qualityAlreadyAudited(next.entry))throw Error("此張相同照片已有品質檢測，不重複計算。");next.entry.qualityAudit=buildQualityAudit(next.entry,auditDraft);}
   const before={records:state.records,rawSources:state.rawSources};
   state.records=[...before.records,...next.records];
   state.rawSources=[...before.rawSources,next.entry];
@@ -347,6 +507,7 @@ function setImportStep(step){importStep=step;for(let i=1;i<=3;i++)byId("importSt
 let importImageData=null,importFileName="",importMethod="text",importPrepared=null,importStamp="",importFrame=null,importToken=null,importTimer=null,importGeneration=0,importCaptureMode=null,importImageTransformed=false,importOriginalPhotoBytes=null,importBusy=false;
 function importInput(){return {date:byId("importDate").value,source:byId("importSource").value,text:byId("importText").value,reviewedText:byId("importCorrected").value,originalImage:importImageData,fileName:importFileName,method:importMethod,captureMode:importCaptureMode,imageTransformed:importImageTransformed,originalPhotoBytes:importOriginalPhotoBytes};}
 function invalidateImport(){
+  qualityDraft=null;if(qualityContext?.kind==="import")closeQualityDialog();byId("qualityImportPanel").hidden=true;
   if(importStep===3)setImportStep(2);importPrepared=null;importStamp="";byId("importPreview").innerHTML="";byId("importChecked").checked=false;byId("commitImport").disabled=true;
 }
 function stopOcr(){
@@ -459,13 +620,13 @@ function renderImportPreview(){
         return '<tr><td data-label="長者／時間">'+escapeHtml(r.residentId+"｜"+displayTime(r.time))+'</td><td data-label="分類與擷取結果">'+escapeHtml(categoryMeta[r.category].title+"｜"+summary(r))+'</td><td data-label="核對提示">'+escapeHtml(statusLabel(r.status)+"｜"+r.statusReason)+candidates.map(c=>'<p>'+escapeHtml((CareCore.equivalent(c,r)?"相符":"內容差異／需核對")+"："+c.id+" "+summary(c))+'</p>').join("")+(near.length?'<p>另有鄰近時間紀錄；各自保留，不自動合併。</p>':"")+'</td></tr>';
       }).join("")+'</tbody></table></div>':"")+
       (entry.extractionWarnings.length?'<p class="status-reason">'+escapeHtml(entry.extractionWarnings.join("；"))+'</p>':"");
-    byId("importStatus").textContent="請核對資料來源與候選內容；正式確認由適當角色另行執行。";byId("importReviewContext").textContent=formatDate(entry.date)+"｜"+sourceLabel(entry.source)+"｜原始資料將完整保留";setImportStep(3);
+    byId("importStatus").textContent="請核對資料來源與候選內容；正式確認由適當角色另行執行。";byId("importReviewContext").textContent=formatDate(entry.date)+"｜"+sourceLabel(entry.source)+"｜原始資料將完整保留";setImportStep(3);renderQualityImport();
   }catch(e){byId("importStatus").textContent=String(e.message||e);}
 }
 function submitImport(){
   if(!importPrepared||!byId("importChecked").checked||JSON.stringify(importInput())!==importStamp)return;
   try{
-    const {entry,records}=commitPreparedImport(importPrepared);
+    const {entry,records}=commitPreparedImport(importPrepared,qualityDraft);
     closeImportDialog(true);state.reviewDate=entry.date;state.reviewFilter="all";state.reviewResidentFilter="all";
     renderAll();if(allowedViews().includes("reviews"))navigate("reviews",true);
     showToast("已保存 1 份原始資料及 "+records.length+" 筆待覆核紀錄；不會自行確認。");
@@ -485,8 +646,8 @@ function navigate(viewId, skipDraft=false) {
 function renderStaffIdentity() { const staff = currentStaff(); byId("staffIdentityName").textContent = staff.name; byId("staffIdentityRole").textContent = staff.role; }
 function renderLoginOptions() { byId("loginOptions").innerHTML = state.staff.map(person => `<button class="login-option" data-login-gate="${person.id}"><span class="login-avatar">${escapeHtml(person.name.charAt(0))}</span><span><b>${escapeHtml(person.name)}</b><small>${escapeHtml(person.role)}</small></span><i>→</i></button>`).join(""); all("[data-login-gate]").forEach(button => button.addEventListener("click", () => signInAs(button.dataset.loginGate, "登入成功，已在此裝置記住您的身分。"))); }
 function renderLoginGate() { renderLoginOptions(); byId("loginGate").classList.toggle("hidden", state.signedIn); document.body.classList.toggle("login-required", !state.signedIn); }
-function signInAs(id,message="已切換示範身分。"){if(!state.staff.some(r=>r.id===id))return;closeBatchDialog(true);closeImportDialog(true);if(state.signedIn&&document.querySelector("#record.view.active"))saveStructuredDraft();state.currentStaffId=id;state.signedIn=true;for(const key of ["attendanceDisclosure","progressDisclosure","statisticsDisclosure"])byId(key).open=false;entryExpanded=new Set();reviewMineOnly=false;state.recordDate=todayKey();selectedReportVersion=null;saveState();navigate("dashboard",true);renderLoginGate();showToast(message);applyQrDeepLink();}
-function signOut(){closeBatchDialog(true);closeImportDialog(true);closeQrScanner();if(document.querySelector("#record.view.active"))saveStructuredDraft();state.signedIn=false;saveState();renderLoginGate();showToast("已登出此裝置，請重新選擇登入身分。");}
+function signInAs(id,message="已切換示範身分。"){if(!state.staff.some(r=>r.id===id))return;closeQualityDialog();closeBatchDialog(true);closeImportDialog(true);if(state.signedIn&&document.querySelector("#record.view.active"))saveStructuredDraft();state.currentStaffId=id;state.signedIn=true;for(const key of ["attendanceDisclosure","progressDisclosure","statisticsDisclosure"])byId(key).open=false;entryExpanded=new Set();reviewMineOnly=false;state.recordDate=todayKey();selectedReportVersion=null;saveState();navigate("dashboard",true);renderLoginGate();showToast(message);applyQrDeepLink();}
+function signOut(){closeQualityDialog();closeBatchDialog(true);closeImportDialog(true);closeQrScanner();if(document.querySelector("#record.view.active"))saveStructuredDraft();state.signedIn=false;saveState();renderLoginGate();showToast("已登出此裝置，請重新選擇登入身分。");}
 
 function renderOutstandingResidents() {
   const outstanding = state.residents.map(resident => {
@@ -1122,7 +1283,7 @@ function applyReview(id,mode,form){
 
 function renderStaff() { byId("backupLocal").hidden=!rolePermissions().manageResidents; byId("staffList").innerHTML = state.staff.map(person => `<article class="panel staff-card ${person.id === state.currentStaffId ? "current" : ""}"><div class="staff-card-top"><span class="avatar">${escapeHtml(person.name.charAt(0))}</span><div><h3>${escapeHtml(person.name)}</h3><p>帳號：${escapeHtml(person.id)}</p></div></div><span class="role-badge">${escapeHtml(person.role)}</span><ul>${person.rights.map(right => `<li>${escapeHtml(right)}</li>`).join("")}</ul>${person.id === state.currentStaffId ? `<p class="current-user">✓ 目前登入身分</p>` : `<button class="secondary-button" data-login="${person.id}">切換為此身分</button>`}</article>`).join(""); all("[data-login]").forEach(button => button.addEventListener("click", () => signInAs(button.dataset.login, `已切換為 ${staffById(button.dataset.login).name}（${staffById(button.dataset.login).role}）。`))); }
 
-function renderAll() { byId("appDate").textContent = `日照中心・${formatDate(todayKey())}`; renderStaffIdentity(); renderRoleDashboard(); renderDashboard(); renderAttendance(); renderHandoff(); renderResidents(); renderRecordWorkspace(); renderReports(); renderReviewManagement(); renderStaff(); setRoleViewVisibility(); }
+function renderAll() { byId("appDate").textContent = `日照中心・${formatDate(todayKey())}`; renderStaffIdentity(); renderRoleDashboard(); renderDashboard(); renderAttendance(); renderHandoff(); renderResidents(); renderRecordWorkspace(); renderReports(); renderReviewManagement(); renderStaff(); renderQualityDashboard(); setRoleViewVisibility(); }
 function allowedViews() { const role = currentStaff().role; return role === "照服員" ? ["dashboard", "residents", "record", "reports", "handoff", "staff"] : role === "行政人員" ? ["dashboard", "residents", "reviews", "reports", "handoff", "staff"] : role === "日照中心主任" ? ["dashboard", "residents", "reports", "handoff", "staff"] : ["dashboard", "residents", "record", "reviews", "reports", "handoff", "staff"]; }
 function setRoleViewVisibility() { const views = allowedViews(); all("[data-view]").forEach(button => button.classList.toggle("hidden", !views.includes(button.dataset.view))); }
 
@@ -1334,8 +1495,15 @@ byId("importBackSource").onclick=()=>{importGeneration++;setImportBusy(false);st
 byId("previewImport").onclick=renderImportPreview;byId("commitImport").onclick=submitImport;
 for(const id of ["importDate","importSource","importText","importCorrected"]){byId(id).oninput=invalidateImport;byId(id).onchange=invalidateImport;}
 byId("importChecked").onchange=()=>{byId("commitImport").disabled=!importPrepared||!byId("importChecked").checked;};
+byId("openQualityImport").onclick=()=>{if(importPrepared)openQualityDialog(importPrepared.entry,"import");};
+byId("closeQuality").onclick=()=>closeQualityDialog();
+byId("removeQualityDraft").onclick=()=>{qualityDraft=null;renderQualityImport();};
+byId("qualityUseCorrected").onclick=()=>{if(qualityContext?.raw.reviewedText){byId("qualityReference").value=qualityContext.raw.reviewedText;byId("qualityReferenceChecked").checked=false;}};
+byId("qualityUseRaw").onclick=()=>{if(qualityContext?.raw.text){byId("qualityReference").value=qualityContext.raw.text;byId("qualityReferenceChecked").checked=false;}};
+byId("qualityReference").oninput=()=>{byId("qualityReferenceChecked").checked=false;};
+byId("qualityForm").onsubmit=submitQuality;
 window.addEventListener?.("message",handleOcrMessage);
-document.addEventListener("keydown",e=>{if(e.key==="Escape"){byId("modalBackdrop").classList.add("hidden");closeQrScanner();closeImportDialog();if(batchOwner)closeBatchDialog();}});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"){if(qualityContext){closeQualityDialog();return;}byId("modalBackdrop").classList.add("hidden");closeQrScanner();closeImportDialog();if(batchOwner)closeBatchDialog();}});
 renderAll();renderLoginGate();
 if(storageReadIssue){byId("storageNotice").hidden=false;byId("storageNotice").textContent=storageReadIssue;byId("loginStorageNotice").hidden=false;byId("loginStorageNotice").textContent=storageReadIssue;byId("backupRecovery").hidden=false;byId("loginOptions").querySelectorAll("button").forEach(b=>b.disabled=true);}
 else if(migrationBackup||qrIdsNeedSave){try{saveState();}catch(e){console.error("Migration was not written",e);}}
