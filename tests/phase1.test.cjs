@@ -552,3 +552,12 @@ test("brand and login use text-only identity; no decorative cross logo",()=>{
   assert.match(html,/<div class="brand">\s*<div><p>CARE FLOW<\/p><h1>智慧照護紀錄<\/h1>/);
   assert.match(html,/id="loginTitle">登入智慧照護紀錄/);
 });
+
+test("home, residents and reports use matching clear vector icons in both navigation layouts",()=>{
+  for(const [view,icon] of [["dashboard","home"],["residents","users"],["reports","file-text"]]){
+    const buttons=[...html.matchAll(new RegExp('data-view="'+view+'"><span><svg class="nav-icon" data-icon="'+icon+'"','g'))];
+    assert.equal(buttons.length,2,view);
+  }
+  assert.match(html,/data-view="record"><span>＋<\/span><small>新增/);
+  assert.match(html,/data-view="handoff"><span>⇄<\/span><small>交班/);
+});
