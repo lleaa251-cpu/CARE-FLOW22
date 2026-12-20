@@ -23,6 +23,7 @@
   .operator-box strong { font-size:13px; overflow-wrap:anywhere; }
   .operator-box small { font-size:12px; overflow-wrap:anywhere; }
   #mobileStaff,.logout-button { display:inline-flex; min-height:44px; padding:7px 9px; align-items:center; justify-content:center; font-size:13px; white-space:nowrap; }
+  #mobileStaff { gap:4px; }
   .operator-box .floating-help { position:static; flex:0 0 44px; width:44px; height:44px; font-size:17px; box-shadow:none; }
   .mobile-bottom-nav { display:flex; flex-wrap:nowrap; align-items:stretch; min-height:var(--mobile-nav-height); padding:5px max(4px,env(safe-area-inset-right,0px)) calc(5px + env(safe-area-inset-bottom,0px)) max(4px,env(safe-area-inset-left,0px)); gap:2px; }
   .mobile-nav-item { flex:1 1 0; min-width:0; min-height:54px; align-content:center; padding:3px 1px; gap:3px; }
