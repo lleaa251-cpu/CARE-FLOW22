@@ -153,7 +153,9 @@ const server=http.createServer((req,res)=>{
     const sourcePhoto=await cameraPage.locator("#importImage").getAttribute("src");assert.match(sourcePhoto,/^data:image\/jpeg;base64,/);assert.ok(sourcePhoto.length<1500000);
     assert.match(await cameraPage.locator("#importImageInfo").innerText(),/縮圖/);
     await cameraPage.locator("#previewImport").click();
-    assert.equal(await cameraPage.locator("#importPreview tbody tr").count(),1);
+    try{await cameraPage.locator("#importStep3").waitFor({state:"visible",timeout:5000});}
+    catch(e){console.log("CAMERA PREVIEW DIAGNOSTIC",await cameraPage.evaluate(()=>({status:document.querySelector("#importStatus").textContent,date:document.querySelector("#importDate").value,source:document.querySelector("#importSource").value,text:document.querySelector("#importText").value,corrected:document.querySelector("#importCorrected").value,disabled:document.querySelector("#previewImport").disabled,step:[1,2,3].map(i=>document.querySelector("#importStep"+i).hidden)})));throw e;}
+    assert.equal(await cameraPage.locator("#importPreview tbody tr").count(),1,await cameraPage.locator("#importPreview").innerText());
     assert.match(await cameraPage.locator("#importPreview").innerText(),/128.*76/);
     await cameraPage.locator("#importChecked").check();await cameraPage.locator("#commitImport").click();
     const cameraSaved=await cameraPage.evaluate(()=>JSON.parse(localStorage.getItem("care-flow-demo-state-v5")));
