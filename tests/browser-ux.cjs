@@ -124,8 +124,9 @@ const server=http.createServer((req,res)=>{
     assert.ok(workbenchLayout.doc<=workbenchLayout.width+1,JSON.stringify(workbenchLayout));assert.equal(workbenchLayout.columns,3);assert.ok(workbenchLayout.card.width<=390);
     await page.locator('.mobile-nav-item[data-view=record]').click();
     await page.locator("[data-entry-group=vital]>summary").click();
-    const layout=await page.evaluate(()=>({viewport:innerWidth,doc:document.documentElement.scrollWidth,footer:document.querySelector(".paper-entry-footer").getBoundingClientRect().toJSON()}));
-    assert.ok(layout.doc<=layout.viewport+1,JSON.stringify(layout));assert.ok(layout.footer.bottom<=844&&layout.footer.top>=0,JSON.stringify(layout));
+    await page.locator(".paper-entry-footer").evaluate(e=>e.scrollIntoView({block:"center",behavior:"instant"}));
+    const layout=await page.evaluate(()=>({viewport:innerWidth,doc:document.documentElement.scrollWidth,footer:document.querySelector(".paper-entry-footer").getBoundingClientRect().toJSON(),position:getComputedStyle(document.querySelector(".paper-entry-footer")).position,nav:document.querySelector(".mobile-bottom-nav").getBoundingClientRect().top}));
+    assert.ok(layout.doc<=layout.viewport+1,JSON.stringify(layout));assert.equal(layout.position,"static");assert.ok(layout.footer.bottom<=layout.nav+1&&layout.footer.top>=0,JSON.stringify(layout));
     assert.deepEqual(errors,[]);
     const cameraPage=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
     await cameraPage.route("https://fonts.googleapis.com/**",r=>r.abort());
@@ -162,6 +163,54 @@ const server=http.createServer((req,res)=>{
     assert.ok(cameraSaved.rawSources.some(e=>e.captureMode==="camera"&&e.originalImage===sourcePhoto&&e.imageTransformed===true&&e.method==="ocr"));
     assert.ok(cameraSaved.records.some(r=>r.date==="2026-12-18"&&r.status==="pending"&&r.values.systolic==="128"));
     await cameraPage.close();
+    // Responsive layout acceptance: multiple phone and tablet sizes (including landscape).
+    const sizes=[[320,568],[360,800],[390,844],[430,932],[600,800],[667,375],[768,1024],[900,1200]];
+    const rp=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+    await rp.route("https://fonts.googleapis.com/**",r=>r.abort());
+    rp.on("dialog",d=>d.accept());
+    await rp.goto(base);
+    const verify=async (name,scope=".view.active")=>{
+      const measured=await rp.evaluate(({scope})=>{
+        const root=document.querySelector(scope);
+        const bounds=root.getBoundingClientRect();
+        const doc=document.documentElement;
+        const offenders=[...root.querySelectorAll("button:not([hidden]),input:not([type=hidden]):not([type=file]),select,textarea,.panel,.paper-table,.workspace-action,.capture-action")].filter(el=>{
+          const r=el.getBoundingClientRect(),style=getComputedStyle(el);
+          if(!r.width||!r.height||style.visibility==="hidden"||!el.getClientRects().length)return false;
+          return r.left < -1 || r.right > innerWidth+1 || (r.width>bounds.width+1);
+        }).map(el=>({tag:el.tagName,id:el.id,cls:String(el.className).slice(0,80),right:Math.round(el.getBoundingClientRect().right)})).slice(0,12);
+        return {width:innerWidth,doc:doc.scrollWidth,rootWidth:bounds.width,offenders};
+      },{scope});
+      assert.equal(measured.width,rp.viewportSize().width,name+" viewport must not zoom out");
+      assert.ok(measured.doc<=measured.width+1&&measured.rootWidth<=measured.width+1&&measured.offenders.length===0,name+" "+JSON.stringify(measured));
+    };
+    const mobileNav=view=>rp.locator('.mobile-nav-item[data-view="'+view+'"]').click();
+    for(const [width,height] of sizes){
+      await rp.setViewportSize({width,height});await rp.reload();
+      if(await rp.locator("#loginGate").isVisible())await rp.locator("[data-login-gate=S01]").click();
+      else {await rp.locator("#mobileStaff").click();if(await rp.locator("[data-login=S01]").count())await rp.locator("[data-login=S01]").click();await mobileNav("dashboard");}
+      const tag=width+"x"+height;
+      await verify(tag+" dashboard");
+      await rp.locator("#attendanceDisclosure>summary").click();await rp.locator("#progressDisclosure>summary").click();await rp.locator("#statisticsDisclosure>summary").click();await verify(tag+" expanded dashboard");
+      await mobileNav("residents");await verify(tag+" residents");
+      await mobileNav("record");await rp.locator("#toggleEntrySections").click();await verify(tag+" expanded entry");
+      await rp.locator("#openQrScan").click();await verify(tag+" QR dialog","#qrScanner .qr-dialog");await rp.locator("#closeQrScan").click();
+      await rp.locator("#openBatch").click();await rp.locator("[name=include-0]").check();await verify(tag+" batch dialog","#batchDialog .qr-dialog");await rp.locator("#closeBatch").click();
+      await rp.locator("#openImport").click();await verify(tag+" import source","#importDialog .qr-dialog");
+      await rp.locator("#loadContestExample").click();await verify(tag+" import correction","#importDialog .qr-dialog");
+      await rp.locator("#previewImport").click();assert.ok(await rp.locator("#importStep3").isVisible());await verify(tag+" import preview","#importDialog .qr-dialog");await rp.locator("#closeImport").click();
+      await mobileNav("reports");await rp.locator("#reportDatePicker").fill("2026-12-21");await verify(tag+" daily report");
+      await rp.locator("#reportPurpose").selectOption("audit");await verify(tag+" audit report");
+      await rp.locator("[data-report=center]").click();await verify(tag+" center report");
+      await mobileNav("handoff");await verify(tag+" handoff");
+      await rp.locator("#mobileStaff").click();await verify(tag+" staff");
+      await rp.locator("[data-login=S03]").click();await mobileNav("reviews");await verify(tag+" reviews");
+      if(await rp.locator(".review-list-item").count()){
+        await rp.locator(".review-list-item").first().locator("summary").first().click();await verify(tag+" review details");
+      }
+      console.log("PASS: responsive "+tag+" all navigation pages, expanded forms and three import steps");
+    }
+    await rp.close();
     if(process.env.LIVE_OCR==="1"){
       const live=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
       await live.route("https://fonts.googleapis.com/**",r=>r.abort());
