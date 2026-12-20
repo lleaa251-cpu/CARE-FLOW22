@@ -561,3 +561,9 @@ test("home, residents and reports use matching clear vector icons in both naviga
   assert.match(html,/data-view="record"><span>＋<\/span><small>新增/);
   assert.match(html,/data-view="handoff"><span>⇄<\/span><small>交班/);
 });
+
+test("staff access uses a distinct shield-check icon on desktop and mobile role button",()=>{
+  assert.match(html,/data-view="staff"><span><svg class="nav-icon" data-icon="shield-check"/);
+  assert.match(html,/id="mobileStaff" data-go="staff"><svg class="nav-icon" data-icon="shield-check"[^>]*>[\s\S]*?<\/svg><span>角色<\/span><\/button>/);
+  assert.equal((html.match(/data-icon="shield-check"/g)||[]).length,2);
+});
