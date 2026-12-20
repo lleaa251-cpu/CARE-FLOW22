@@ -390,3 +390,47 @@ test("UX2 import wizard validates five contest candidates and leaves original te
   assert.equal(app.run('importStep'),2);app.run('renderImportPreview()');assert.equal(app.run('importStep'),3);assert.equal(app.run('importPrepared.records.length'),5);
   assert.equal(app.run('state.records.length'),0);assert.equal(app.run('byId("importText").value'),app.run('CONTEST_TEXT'));app.run('byId("importBackText").onclick()');assert.equal(app.run('importStep'),2);assert.equal(app.run('importPrepared'),null);
 });
+
+test("UX3 pending followup preserves record and reaches only assigned staff on the same device",()=>{
+ const app=boot();stage(app,"S03");const id=create(app,{staffId:"S01",originalStaffId:"S01",values:{}});app.context.id=id;app.run('recordById(id).staffId="S01";recordById(id).originalStaffId="S01"');app.context.prompt=()=>"請核對原始量測";
+ app.run('requestFollowup(id)');assert.equal(app.run('state.followupTasks.length'),1);assert.equal(app.run('recordById(id).status'),"needs_data");assert.equal(app.run('state.followupTasks[0].assignee'),"S01");
+ app.run('state.currentStaffId="S01";renderQuickPanel()');assert.match(app.elements.get("personalTasks").innerHTML,/請核對原始量測/);assert.equal(app.elements.get("personalTasks").hidden,false);
+ const saved=Object.fromEntries(app.storage);const reopened=boot(saved);assert.equal(reopened.run('state.followupTasks.length'),1);assert.equal(reopened.run('state.records[0].status'),"needs_data");
+});
+test("UX3 shared activity duration respects per-person override without confirming observations",()=>{
+ const app=boot();stage(app,"S01");const form={fields:{category:"activity",date:DATE,time:"10:20",shared:"團體活動","shared-duration":"15","include-0":"L01","include-1":"L02","batch-1-duration":"10"}};app.context.form=form;
+ const input=plain(app.run('readBatchInput(new FormData(form))'));assert.deepEqual(input.rows.map(x=>x.values.duration),["15","10"]);app.context.input=input;app.run('commitBatchRecords(input,"S01")');assert.deepEqual(plain(app.run('state.records.map(r=>[r.values.duration,r.values.participation,r.status])')),[['15','','pending'],['10','','pending']]);
+});
+test("UX3 report distinguishes current unresolved from undated historical records",()=>{
+ const app=boot();stage(app,"S03");create(app,{date:null});create(app,{date:app.run('todayKey()')});app.run('renderReports()');const markup=app.elements.get('centerResidentRows').innerHTML;assert.match(markup,/1 筆當日待處理・1 筆歷史日期待確認/);assert.match(app.elements.get('centerStats').innerHTML,/當日待處理紀錄/);
+});
+
+test("UX3 attendance records and explicit leave remain separate and auditable",()=>{
+ const app=boot();stage(app,"S03");assert.equal(app.run('attendanceLabel("L01")'),"尚未登錄出席");
+ assert.equal(app.run('setAttendanceNote("L01",todayKey(),"leave","家屬告知請假")'),true);assert.match(app.run('attendanceLabel("L01")'),/已登記請假/);
+ const a=create(app,{category:"attendance",values:{event:"入托簽到"}});app.context.a=a;assert.match(app.run('attendanceLabel("L01")'),/出席待確認.*待核對/);
+ review(app,a,"confirm",formFor(app,a));assert.match(app.run('attendanceLabel("L01")'),/已確認在中心.*待核對/);
+ assert.equal(app.run('setAttendanceNote("L01",todayKey(),"clear","家屬更正")'),true);assert.equal(app.run('state.attendanceNotes.length'),2);assert.equal(app.run('attendanceLabel("L01")'),"已確認在中心");
+ app.run('state.currentStaffId="S01"');assert.equal(app.run('setAttendanceNote("L01",todayKey(),"absent","測試")'),false);
+});
+test("UX3 sender and designated receiver acknowledge separately without altering records",()=>{
+ const app=boot();stage(app,"S01");const id=create(app);app.context.id=id;
+ assert.equal(app.run('sendHandoff(todayKey(),"S01","不允許自己接班")'),false);
+ assert.equal(app.run('sendHandoff(todayKey(),"S02","下午量測需核對")'),true);
+ assert.equal(app.run('acknowledgeHandoff(state.handoffEntries[0].id)'),false);
+ app.run('state.currentStaffId="N01"');assert.equal(app.run('acknowledgeHandoff(state.handoffEntries[0].id)'),false);
+ app.run('state.currentStaffId="S02"');assert.equal(app.run('acknowledgeHandoff(state.handoffEntries[0].id)'),true);assert.equal(app.run('recordById(id).status'),"pending");
+ const reopened=boot(Object.fromEntries(app.storage));assert.equal(reopened.run('state.handoffEntries[0].status'),"acknowledged");
+});
+test("UX3 explicitly selected batch review rejects missing, duplicate or unauthorized records atomically",()=>{
+ const app=boot();stage(app,"N01");const good=create(app),missing=create(app,{time:"14:30",values:{}}),meal=create(app,{category:"meal",values:{meal:"午餐",intake:"八成"},time:"12:05"});app.context.ids=[good,missing,meal];
+ assert.equal(app.run('confirmSelectedRecords(ids)'),false);assert.equal(app.run('recordById(ids[0]).status'),"pending");
+ const dupe=create(app);app.context.dupe=dupe;assert.equal(app.run('confirmSelectedRecords([ids[0]])'),false);
+ app.run('state.records=state.records.filter(r=>r.id!==dupe)');assert.equal(app.run('confirmSelectedRecords([ids[0]])'),true);assert.equal(app.run('recordById(ids[0]).status'),"confirmed");assert.equal(app.run('recordById(ids[1]).status'),"needs_data");assert.equal(app.run('recordById(ids[2]).status'),"pending");
+ assert.equal(app.run('recordById(ids[0]).revisionHistory.at(-1).action'),"人工批次覆核");
+});
+test("UX3 followup answer is retained and does not confirm the source",()=>{
+ const app=boot();stage(app,"N01");const id=create(app,{values:{},source:"manual"});app.context.id=id;app.run('recordById(id).originalStaffId="S01"');app.context.prompt=()=>"請核對原始資料";app.run('requestFollowup(id)');
+ assert.equal(app.run('respondFollowup(state.followupTasks[0].id,"無權回覆")'),false);app.run('state.currentStaffId="S01"');
+ assert.equal(app.run('respondFollowup(state.followupTasks[0].id,"原始紀錄未有數值")'),true);assert.equal(app.run('recordById(id).status'),"needs_data");assert.match(app.run('state.followupTasks[0].response'),/未有數值/);assert.equal(app.run('state.followupTasks[0].status'),"answered");
+});

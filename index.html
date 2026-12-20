@@ -7,8 +7,8 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700&family=Nunito+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="styles.css?v=ux2-20261220" />
-    <link rel="stylesheet" href="ux.css?v=ux2-20261220" />
+    <link rel="stylesheet" href="styles.css?v=ux3-20261221" />
+    <link rel="stylesheet" href="ux.css?v=ux3-20261221" />
   </head>
   <body>
     <div class="app-shell">
@@ -23,6 +23,7 @@
           <button class="nav-item" data-view="record"><span>＋</span>新增照護紀錄</button>
           <button class="nav-item" data-view="reviews"><span>✓</span>紀錄管理與覆核 <b id="navReviewBadge">0</b></button>
           <button class="nav-item" data-view="reports"><span>▤</span>照護報告</button>
+          <button class="nav-item" data-view="handoff"><span>⇄</span>交班中心</button>
           <button class="nav-item" data-view="staff"><span>♧</span>人員與權限</button>
         </nav>
         <div class="side-principle"><span>⌑</span><p>一次紀錄、全程可查<br />AI 只協助整理，須由人確認</p></div>
@@ -38,12 +39,15 @@
 
         <section class="view active" id="dashboard">
           <section class="welcome-card" id="roleWelcome"><div><p class="kicker" id="roleWelcomeKicker">TODAY AT A GLANCE</p><h3 id="roleWelcomeTitle">記錄一次，讓照護資訊流動起來。</h3><p id="roleWelcomeDescription">每筆紀錄都帶有長者、時間與登錄人員；中心可即時查看，並自動彙整每日照護報告。</p></div><button class="primary-button" id="roleWelcomeAction">新增照護紀錄 <span>→</span></button></section>
+          <section class="panel quick-panel" id="quickPanel" aria-label="快速工作入口"></section>
+          <section class="panel task-panel" id="personalTasks" aria-label="我的待辦" hidden></section>
           <section class="metric-grid" aria-label="今日摘要">
             <article class="metric-card"><div class="metric-icon mint">♙</div><div><strong id="residentCount">0</strong><span>今日已確認出席</span></div><i id="attendanceMetric" class="metric-trend">0 位在中心</i></article>
             <article class="metric-card"><div class="metric-icon blue">▤</div><div><strong id="recordCount">0</strong><span>今日照護事件</span></div><i class="metric-trend">本機資料</i></article>
             <article class="metric-card"><div class="metric-icon amber">!</div><div><strong id="pendingCount">0</strong><span>待人工確認</span></div><i class="metric-trend warn">需處理</i></article>
             <article class="metric-card"><div class="metric-icon purple">♧</div><div><strong id="staffCount">0</strong><span>今日登錄人員</span></div><i class="metric-trend">可追溯</i></article>
           </section>
+          <section class="panel attendance-management"><h3>今日出缺席</h3><p>簽到／簽退、請假與缺席分開顯示；未登錄不等於缺席。</p><div id="attendanceRows"></div></section>
           <section class="panel worklist-panel" aria-labelledby="worklistTitle"><div class="worklist-head"><div><h3 id="worklistTitle">今日長者紀錄進度</h3><p>依當日照護計畫呈現登錄狀態，不代表照護工作完成。</p></div><button class="secondary-button" id="dashboardBatch" type="button">多人快速登錄</button></div><div id="worklist"></div></section>
           <section class="panel dashboard-tasks"><div class="worklist-head"><h3>待處理事項</h3></div><div id="worklistTasks"></div></section>
           <details class="dashboard-more"><summary>更多統計與照護歷程</summary><section class="role-focus" id="roleFocus" aria-label="依角色顯示的工作重點"></section><section class="dashboard-grid">
@@ -87,7 +91,7 @@
         <section class="view" id="reviews">
           <section class="view-heading"><div><p class="section-label">RECORD REVIEW</p><h3>紀錄管理與覆核</h3><p>檢視每筆原始紀錄、加入人工覆核附註並確認；原始輸入不會被直接覆寫。</p></div><div><button class="secondary-button" type="button" id="openImportReview">匯入既有紀錄</button> <span class="read-only-note">⌑ 修正以附註保存</span></div></section>
           <section class="review-tools"><label>日期範圍<select id="reviewDateMode"><option value="date">指定日期</option><option value="unknown">日期待確認</option><option value="all">全部日期</option></select></label><label>照護日期<input type="date" id="reviewDatePicker" /></label><label>狀態篩選<select id="reviewFilter"><option value="all">全部紀錄</option><option value="pending">待人工確認</option><option value="needs_data">待補資料</option><option value="suspected_duplicate">疑似重複</option><option value="confirmed">確認完成</option></select></label><label>長者篩選<select id="reviewResidentFilter"><option value="all">全部長者</option></select></label><span id="reviewResultCount"></span></section>
-          <div class="review-status-tabs" id="reviewStatusTabs" aria-label="快速狀態篩選"></div><div class="review-list-toolbar"><label><input type="checkbox" id="reviewMine" /> 只顯示我可覆核</label><span id="reviewPermissionHint"></span></div><div id="rawWarningQueue"></div><section class="review-management" id="reviewManagement"></section>
+          <div class="review-status-tabs" id="reviewStatusTabs" aria-label="快速狀態篩選"></div><div class="review-list-toolbar"><label><input type="checkbox" id="reviewMine" /> 只顯示我可覆核</label><span id="reviewPermissionHint"></span><button id="batchReview" type="button" class="secondary-button" hidden>確認選取的正常紀錄</button></div><div id="rawWarningQueue"></div><section class="review-management" id="reviewManagement"></section>
         </section>
 
         <section class="view" id="reports">
@@ -97,6 +101,9 @@
           <section class="report-panel" id="centerReport"><article class="panel center-report"><div class="panel-heading"><div><p class="section-label">CENTER DAILY OVERVIEW</p><h3>中心每日總報告</h3></div><span class="status-chip confirmed">管理摘要</span></div><div class="center-stat-grid" id="centerStats"></div><div class="center-columns"><section><h4>各長者出席與紀錄</h4><div id="centerResidentRows"></div></section><section><h4>待確認與異常提醒</h4><div id="centerAlerts"></div></section></div><p class="privacy-note">⌑ 中心總報告只顯示統計與待處理事項；個別健康詳細資料須進入長者檔案後，依授權查看。</p></article></section>
         </section>
 
+        <section class="view" id="handoff"><section class="view-heading"><div><h3>交班中心</h3><p>先查看異常與待處理事項，再留下具名交班；接班確認不等於照護覆核。僅本機展示。</p></div><label>交班日期<input id="handoffDate" type="date" /></label></section>
+          <section class="panel handoff-panel"><h3>優先交班事項</h3><div id="handoffExceptions"></div></section>
+          <section class="panel handoff-panel"><h3>交班與接班確認</h3><form id="handoffForm"><label>接班人員<select id="handoffReceiver" required></select></label><label>實際交班內容<textarea id="handoffNote" maxlength="1000" rows="3" required></textarea></label><button type="submit" class="primary-button">送出交班</button></form><div id="handoffHistory"></div></section></section>
         <section class="view" id="staff"><section class="view-heading"><div><p class="section-label">IDENTITY & ACCESS</p><h3>人員與權限</h3><p>每筆紀錄都保留登錄人員、角色與時間，支援交班追溯。</p></div><div><span class="read-only-note">示範登入模式</span> <button class="secondary-button" id="backupLocal" hidden>下載本機資料備份</button></div></section><section class="staff-grid" id="staffList"></section></section>
       </main>
     </div>
@@ -154,7 +161,7 @@
     </div>
     <script src="care-qr.js?v=competition-20261220"></script>
     <script src="care-core.js?v=competition-20261220"></script>
-    <script src="app.js?v=ux2-20261220"></script>
+    <script src="app.js?v=ux3-20261221"></script>
   </body>
 </html>
 
