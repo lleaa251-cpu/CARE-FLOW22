@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14564f">
+<title>CARE FLOW｜精簡測試版</title>
+<style>
+:root{color-scheme:light;--green:#145b51;--green2:#0d7163;--mint:#e5f3ed;--ink:#203934;--muted:#62716d;--bg:#f3f7f5;--line:#dce6e0;--amber:#995c14;--amber-bg:#fcf2df;--red:#9f4540;--red-bg:#fbeae7;--white:#fff;font-family:"Noto Sans TC","Microsoft JhengHei",system-ui,-apple-system,BlinkMacSystemFont,sans-serif;font-size:16px}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);line-height:1.5}button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer;touch-action:manipulation}button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid #328e7a;outline-offset:2px}button:disabled{opacity:.55;cursor:not-allowed}button,select,input,textarea{min-width:0}
+header{background:var(--green);color:#fff;padding:14px 20px}.top{max-width:1000px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:12px}.brand{display:flex;align-items:center;gap:11px}.mark{display:grid;place-items:center;width:36px;height:36px;background:#ddf2e9;border-radius:11px;color:var(--green);font-weight:900;font-size:21px}.brand b{font-size:19px;letter-spacing:.065em;line-height:1.2;display:block}.brand small{font-size:12px;color:#d9ebe5}.testlabel{font-size:12px;line-height:1.35;text-align:right;color:#e4f2ec}
+main{max-width:1000px;margin:auto;padding:18px 16px 46px}.demo{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 11px;border-radius:10px;background:#ebf1ee;color:#52665e;font-size:12px;margin-bottom:12px}.demo button{border:0;background:none;color:var(--green);font-size:12px;padding:8px;white-space:nowrap;text-decoration:underline;min-height:40px}
+.tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;background:#e4ece8;padding:5px;border-radius:12px;margin-bottom:22px}.tabs button{border:0;border-radius:8px;padding:11px 5px;min-height:48px;background:transparent;font-weight:750;font-size:15px;color:#5a6c64}.tabs button[aria-pressed=true]{background:white;color:var(--green);box-shadow:0 2px 6px #234d3820}
+.heading{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:14px}.heading h1{font-size:clamp(24px,5vw,32px);margin:0;line-height:1.25;letter-spacing:-.02em}.heading p{font-size:13px;color:var(--muted);margin:5px 0 0}.header-date{font-variant-numeric:tabular-nums;color:var(--muted);font-size:13px;white-space:nowrap}
+.card{background:#fff;border:1px solid var(--line);border-radius:15px;padding:16px;margin-bottom:13px;box-shadow:0 3px 12px #123b2110}.card h2{font-size:16px;line-height:1.4;margin:0 0 12px}.muted{color:var(--muted);font-size:13px}.small{font-size:12px}.nowrap{white-space:nowrap}.field{display:grid;gap:6px;font-size:14px;font-weight:650}.field span{font-size:14px;font-weight:700}.field :is(input,select,textarea){display:block;width:100%;border:1px solid #cbdad1;background:#fff;border-radius:9px;min-height:48px;padding:10px 12px;outline-offset:2px;font-weight:450}.field textarea{resize:vertical;min-height:58px}.field input[type=date],.field input[type=time]{appearance:none;min-width:0;display:block;text-align:left}.field input:disabled{background:#f2f5f3}.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}.span2{grid-column:1/-1}
+.persons{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.person{display:flex;gap:9px;align-items:center;min-height:62px;text-align:left;border:1px solid var(--line);background:#fff;padding:9px 10px;border-radius:10px}.person[aria-pressed=true]{border:2px solid var(--green2);padding:8px 9px;background:var(--mint)}.person b,.person small{display:block}.person b{font-size:16px}.person small{font-size:12px;color:var(--muted)}.avatar{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;flex:0 0 auto;background:#e2eee7;font-size:16px;color:var(--green);font-weight:750}
+.category-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.category{display:flex;align-items:center;justify-content:center;gap:8px;flex-direction:column;min-height:70px;border:1px solid var(--line);border-radius:10px;background:white;padding:8px 3px;line-height:1.3;font-size:13px;font-weight:700}.category .symbol{display:grid;place-items:center;color:var(--green);font-size:22px;font-weight:600;height:25px;line-height:1}.category[aria-pressed=true]{border:2px solid var(--green2);padding:7px 2px;background:var(--mint);color:#124e44}.category:hover,.person:hover,.choice:hover{border-color:#83b4a4}
+.form-title{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px}.form-title h2{margin:0;font-size:20px}.choices{display:flex;flex-wrap:wrap;gap:7px}.choice{border:1px solid #ccdbd3;background:white;min-height:46px;padding:10px 12px;border-radius:8px;font-weight:650;flex:1 0 auto}.choice[aria-pressed=true]{background:var(--mint);border:2px solid var(--green2);color:#134e43;padding:9px 11px}.fieldgroup{display:grid;gap:12px}.fields{display:grid;grid-template-columns:1fr 1fr;gap:13px 11px}.fields .choice-field{grid-column:1/-1}.savebar{display:flex;gap:9px;margin-top:15px}.primary,.secondary,.quiet,.danger{min-height:46px;border-radius:10px;border:1px solid transparent;padding:10px 15px;font-weight:750;line-height:1.4}.primary{background:var(--green2);color:white}.primary:hover{background:var(--green)}.secondary{background:white;color:var(--green);border-color:#b8cec4}.quiet{background:#edf4ef;color:var(--green);border-color:#e0ebe3}.danger{background:var(--red-bg);color:var(--red);border-color:#f1d2cc}.savebar .primary{flex:1;font-size:17px;min-height:54px}.savebar .secondary{flex:0 1 auto}
+.notice{padding:11px 13px;border-radius:9px;background:var(--amber-bg);color:#7a4a10;font-size:13px;margin:12px 0}.notice.good{background:var(--mint);color:var(--green)}.notice.error{background:var(--red-bg);color:var(--red)}.toast{position:fixed;z-index:20;bottom:max(16px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:min(calc(100% - 32px),500px);padding:13px 16px;border-radius:12px;color:white;background:#174b40;box-shadow:0 5px 25px #16382b40;font-size:14px;pointer-events:none}.toast.error{background:#8e3931}.toast[hidden]{display:none}
+.progress-list{display:flex;flex-wrap:wrap;gap:6px}.plan-chip{font-size:12px;background:#f3f5f4;padding:5px 8px;border-radius:6px;color:#53645d}.plan-chip.done{background:var(--mint);color:var(--green)}.plan-chip.todo{background:var(--amber-bg);color:var(--amber)}.plan-chip[role=button]{cursor:pointer}.recent-row{display:flex;align-items:flex-start;gap:10px;padding:11px 0;border-bottom:1px solid #edf0ee}.recent-row:last-child{border-bottom:0;padding-bottom:0}.event-time{font-weight:750;font-variant-numeric:tabular-nums;white-space:nowrap;font-size:14px;min-width:46px}.event-detail{flex:1;min-width:0;word-break:break-word}.event-detail b{font-size:14px}.event-detail p{font-size:13px;color:#5e6e65;margin:2px 0 0}.chip{display:inline-flex;align-items:center;white-space:nowrap;padding:4px 7px;border-radius:6px;font-size:11px;font-weight:700;background:#e7efeb;color:#566b61}.chip.pending{background:#e6f1f6;color:#315e74}.chip.missing,.chip.returned{background:var(--amber-bg);color:var(--amber)}.chip.duplicate{background:var(--red-bg);color:var(--red)}.chip.confirmed{background:var(--mint);color:var(--green)}.chip.linked{background:#f0edf7;color:#685386}.textbtn{border:none;background:transparent;color:var(--green);min-height:44px;font-weight:700;padding:7px 2px;font-size:13px;text-decoration:underline}
+.countgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin-bottom:14px}.count{padding:13px 10px;background:#fff;border:1px solid var(--line);border-radius:12px;min-width:0}.count strong{display:block;font-size:27px;font-variant-numeric:tabular-nums;line-height:1.3;color:var(--green)}.count span{display:block;font-size:12px;color:var(--muted);white-space:normal}.count.warn strong{color:var(--amber)}.filters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.filterbuttons{display:flex;flex-wrap:wrap;gap:7px;margin:13px 0 0}.filterbuttons button{min-height:40px;padding:7px 10px}.reviewhead{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}.reviewhead h3{margin:0;font-size:17px}.reviewhead small{font-size:12px;color:var(--muted)}.recordline{padding:11px 0;margin:0;font-size:15px;white-space:pre-wrap;overflow-wrap:anywhere}.review-actions{display:flex;flex-wrap:wrap;gap:8px}.review-actions button{flex:1 1 auto}.reviewbox{margin-top:12px;padding:12px;background:#f6f9f7;border:1px solid var(--line);border-radius:10px}.reviewbox p{margin:0 0 8px}.source{font-size:12px;color:#62716a;overflow-wrap:anywhere}.source summary{cursor:pointer;padding:9px 0}.source p{margin:5px 0}.note{font-size:13px;color:var(--muted);margin:7px 0 0}.review-edit{margin-top:12px}.review-edit .fields{margin-bottom:12px}.review-edit h3{margin:0 0 10px;font-size:16px}.summarytext{white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;line-height:1.75;background:#f7faf8;border:1px solid var(--line);border-radius:10px;padding:12px;margin:0 0 10px;max-height:380px;overflow:auto}.resident-overview{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:12px}.resident-overview button{display:flex;flex-direction:column;text-align:left;min-height:114px;gap:5px;padding:12px;border:1px solid var(--line);background:white;border-radius:12px}.resident-overview button[aria-pressed=true]{border:2px solid var(--green2);padding:11px;background:var(--mint)}.resident-overview b{font-size:17px}.resident-overview small{color:var(--muted);font-size:12px}.resident-overview strong{font-size:14px;color:var(--green)}.keyline{display:flex;align-items:center;justify-content:space-between;gap:10px}.empty{text-align:center;color:var(--muted);padding:25px 12px;font-size:14px}.footer{color:var(--muted);text-align:center;font-size:12px;padding:13px 5px;line-height:1.7}
+@media(min-width:760px){.worker-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:start}.worker-layout .full{grid-column:1/-1}.worker-layout .card{margin-bottom:0}.worker-layout .record-entry{grid-column:2;grid-row:1/3}.worker-layout .work-history{grid-column:1/-1}.category-grid{grid-template-columns:repeat(4,minmax(0,1fr))}.demo{font-size:13px}}
+@media(max-width:500px){main{padding:13px 11px 38px}header{padding:12px 13px}.heading{align-items:start}.header-date{font-size:12px}.card{padding:13px;border-radius:12px}.person{padding:8px 6px;gap:5px;min-height:56px}.person[aria-pressed=true]{padding:7px 5px}.person .avatar{width:25px;height:25px;font-size:14px}.person b{font-size:15px}.person small{font-size:11px}.category{min-height:66px;font-size:12px}.category-grid{gap:6px}.category .symbol{font-size:20px}.field :is(input,select,textarea){font-size:16px;padding:10px 9px}.fields{gap:10px 8px}.countgrid{grid-template-columns:repeat(2,minmax(0,1fr))}.filters{grid-template-columns:1fr 1fr}.filters .field:first-child{grid-column:1/-1}.testlabel{font-size:11px}.tabs{margin-bottom:16px}.resident-overview{gap:6px}.resident-overview button{padding:9px}.resident-overview button[aria-pressed=true]{padding:8px}.recent-row{gap:7px}.chip{font-size:10px}}
+@media(prefers-reduced-motion:no-preference){button{transition:background .12s,border-color .12s}}
+</style>
+</head>
+<body>
+<header><div class="top"><div class="brand"><div class="mark" aria-hidden="true">+</div><div><b>CARE FLOW</b><small>日照中心照護紀錄</small></div></div><div class="testlabel">精簡測試版<br>僅供模擬資料</div></div></header>
+<main>
+<div class="demo"><span>同一瀏覽器共享模擬資料；不是正式帳號或照護系統。</span><button type="button" id="resetDemo">重置測試</button></div>
+<nav class="tabs" aria-label="切換測試角色"><button data-role="worker" aria-pressed="true">照服員</button><button data-role="admin" aria-pressed="false">行政人員</button><button data-role="director" aria-pressed="false">主任</button></nav>
+<div id="storageError" class="notice error" role="alert" hidden></div>
+<div id="view"></div>
+<footer class="footer">CARE FLOW 測試版 · 僅資料整理與人工確認，不提供醫療判斷。請勿輸入真實個資或健康資料。</footer>
+</main>
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+<script>
+"use strict";
+const KEY="care-flow-simple-pilot-v1", ZONE="Asia/Taipei";
+const day=()=>{const p=Object.fromEntries(new Intl.DateTimeFormat("en-CA",{timeZone:ZONE,year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date()).map(v=>[v.type,v.value]));return p.year+"-"+p.month+"-"+p.day};
+const nowTime=()=>new Intl.DateTimeFormat("en-GB",{timeZone:ZONE,hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date());
+const E=value=>String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const copy=x=>JSON.parse(JSON.stringify(x));
+const uid=()=>globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+Math.random().toString(36).slice(2);
+const validDate=v=>/^\d{4}-\d{2}-\d{2}$/.test(v||"")&&Number.isFinite(Date.parse(v+"T00:00:00Z"))&&new Date(v+"T00:00:00Z").toISOString().slice(0,10)===v;
+const validTime=v=>/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(v||"");
+const C={
+ attendance:{label:"出席接送",full:"出席與接送",symbol:"✓",fields:[{k:"event",label:"出席狀況",options:["入托簽到","離托簽退","請假","缺席"]}]},
+ vital:{label:"生命徵象",full:"生命徵象",symbol:"♡",fields:[{k:"systolic",label:"收縮壓 mmHg",type:"number",placeholder:"128"},{k:"diastolic",label:"舒張壓 mmHg",type:"number",placeholder:"76"},{k:"pulse",label:"脈搏 次/分",type:"number",placeholder:"72"},{k:"temperature",label:"體溫 °C",type:"number",placeholder:"36.5"},{k:"oxygen",label:"血氧 %",type:"number",placeholder:"98",max:100},{k:"glucose",label:"血糖 mg/dL",type:"number",placeholder:"依實際量測"}]},
+ meal:{label:"進食吞嚥",full:"進食與吞嚥",symbol:"🍽",fields:[{k:"meal",label:"餐別",options:["早餐","午餐","點心","晚餐"]},{k:"intake",label:"進食比例",options:["全數","九成","八成","七成","六成","五成","四成","三成","二成","一成","未進食","未記錄"]},{k:"swallow",label:"吞嚥觀察（選填）",options:["未觀察到嗆咳","有嗆咳","未觀察"]}]},
+ io:{label:"飲水排泄",full:"出入量與排泄",symbol:"◒",fields:[{k:"water",label:"飲水 mL（若有量測）",type:"number",placeholder:"150"},{k:"urine",label:"排尿（選填）",options:["有排尿","未排尿","未觀察"]},{k:"stool",label:"排便（選填）",options:["有排便","未排便","未觀察"]},{k:"diaper",label:"尿布（選填）",options:["已更換","未更換"]}]},
+ activity:{label:"活動情緒",full:"活動與情緒",symbol:"♧",fields:[{k:"activity",label:"活動類型",options:["團體活動","個別活動","休息","其他"]},{k:"duration",label:"參與分鐘（選填）",type:"number",placeholder:"15",max:1440},{k:"emotion",label:"情緒觀察（選填）",options:["平穩","愉悅","不安","未觀察"]}]},
+ medication:{label:"用藥配合",full:"用藥配合",symbol:"✚",fields:[{k:"compliance",label:"用藥配合觀察",options:["已配合","拒絕","待護理確認"]}]},
+ safety:{label:"皮膚安全",full:"皮膚與安全",symbol:"◇",fields:[{k:"event",label:"本次觀察",options:["未觀察到異常","有需留意事項","已通報"]}]}
+};
+const members=[{id:"L01",name:"王OO",plan:["attendance","vital","meal","io","activity"]},{id:"L02",name:"李OO",plan:["attendance","meal","io","activity"]},{id:"L03",name:"陳OO",plan:["attendance","meal","activity","safety"]}];
+const nameOf=id=>members.find(r=>r.id===id)?.name||id;
+const rank={missing:0,returned:1,duplicate:2,pending:3,confirmed:4,linked:5};
+const statusName={pending:"待覆核",missing:"待補資料",duplicate:"疑似重複",returned:"退回補登",confirmed:"已覆核",linked:"重複來源"};
+const known=v=>v!==undefined&&v!==null&&String(v).trim()!==""&&!["未記錄","未觀察","待護理確認"].includes(String(v).trim());
+const val=(r,k)=>r.values?.[k]??"";
+const clinical=r=>["vital","medication","safety"].includes(r.category);
+function issues(r){
+ const v=r.values||{},a=[];
+ if(!members.some(m=>m.id===r.resident))a.push("長者待確認");
+ if(!validDate(r.date))a.push("日期待確認");
+ if(!validTime(r.time))a.push("實際時間待確認");
+ if(!C[r.category])return [...a,"分類待確認"];
+ for(const f of C[r.category].fields){
+  const x=v[f.k]; if(!known(x))continue;
+  if(f.type==="number"&&(!/^\d+(?:\.\d+)?$/.test(x)||!Number.isFinite(Number(x))||Number(x)<0||(f.max!==undefined&&Number(x)>f.max)))a.push(f.label+"：請核對格式");
+  if(f.options&&!f.options.includes(x))a.push(f.label+"：選項待確認");
+ }
+ if(r.category==="attendance"&&!known(v.event))a.push("出席狀況未填");
+ if(r.category==="vital"){if(!["systolic","diastolic","pulse","temperature","oxygen","glucose"].some(k=>known(v[k])))a.push("量測數值未填");if(known(v.systolic)!==known(v.diastolic))a.push("血壓須保留兩個數值");}
+ if(r.category==="meal"&&(!known(v.meal)||!known(v.intake)))a.push("餐別或進食比例未填");
+ if(r.category==="io"&&!["water","urine","stool","diaper"].some(k=>known(v[k])))a.push("出入量／排泄資料未填");
+ if(r.category==="activity"&&!known(v.activity))a.push("活動類型未填");
+ if(r.category==="activity"&&v.activity==="其他"&&!r.note?.trim())a.push("請補充其他活動內容");
+ if(r.category==="medication"&&!known(v.compliance))a.push("用藥配合資訊待確認");
+ if(r.category==="safety"&&(!known(v.event)||(v.event!=="未觀察到異常"&&!r.note?.trim())))a.push("安全觀察或情況說明未填");
+ return a;
+}
+const sameMoment=(a,b)=>a.id!==b.id&&a.resident===b.resident&&a.category===b.category&&a.date===b.date&&validTime(a.time)&&a.time===b.time;
+const normalizedValues=r=>JSON.stringify(Object.keys(r.values||{}).filter(k=>known(r.values[k])).sort().map(k=>[k,String(r.values[k]).trim()]));
+const identical=(a,b)=>sameMoment(a,b)&&normalizedValues(a)===normalizedValues(b)&&String(a.note||"").trim()===String(b.note||"").trim();
+const candidates=(r,pool)=>pool.filter(b=>sameMoment(r,b)&&b.status!=="linked"&&!(r.distinctWith||[]).includes(b.id)&&!(b.distinctWith||[]).includes(r.id));
+function status(r,pool){if(r.status==="linked"||r.status==="confirmed"||r.status==="returned")return r.status;return issues(r).length?"missing":candidates(r,pool).length?"duplicate":"pending"}
+const snapshot=r=>({date:r.date,time:r.time,resident:r.resident,category:r.category,values:copy(r.values||{}),note:r.note||""});
+function seed(){const d=day();const records=[
+ ["L01","09:10","attendance",{event:"入托簽到"},"",true],
+ ["L01","09:10","vital",{systolic:"128",diastolic:"76"},"",true],
+ ["L01","10:20","activity",{activity:"團體活動",duration:"15"},"",false],
+ ["L02","12:05","meal",{meal:"午餐",intake:"八成"},"",false],
+ ["L02","12:05","meal",{meal:"午餐",intake:"八成"},"",false],
+ ["L01","14:30","vital",{},"再次量測，數值尚待補登",false]
+ ].map(([resident,time,category,values,note,confirmed],i)=>{const r={id:"demo-"+(i+1),resident,date:d,time,category,values,note,status:confirmed?"confirmed":"pending",history:[],staff:"測試照服員",createdAt:new Date().toISOString()}; r.original=snapshot(r);if(confirmed)r.reviewedBy="測試行政人員";return r;});return {version:1,records};}
+let storeOk=true, storageMessage="", rawRead=null, state;
+try{rawRead=localStorage.getItem(KEY);if(rawRead){state=JSON.parse(rawRead);if(state?.version!==1||!Array.isArray(state.records)||state.records.some(r=>!r||!C[r.category]||typeof r.id!=="string"||!r.values||!Array.isArray(r.history)))throw Error("無法確認舊測試資料格式");}else state=seed();}
+catch(e){storeOk=false;storageMessage="本機儲存無法讀取。為避免覆蓋舊資料，本次只可查看示範。";state=seed();}
+let role="worker", selected="L01", cat="attendance", workDate=day(), workTime=nowTime(), adminDate=day(), adminMember="all", filter="open", directorDate=day(), directorMember="L01", editId=null, editValues=null, editNote="", editReason="", editTime="", editingWorker=null, workerDrafts={}, toastTimer;
+const $=s=>document.querySelector(s);
+const view=$("#view");
+function toast(message,error=false){const el=$("#toast");el.textContent=message;el.className="toast"+(error?" error":"");el.hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.hidden=true,4200)}
+function persist(next){
+ if(!storeOk){toast("資料未儲存：本機儲存不可用。",true);return false;}
+ try{if(localStorage.getItem(KEY)!==rawRead)throw Error("其他分頁已更新資料，請重新整理後再試");const raw=JSON.stringify(next);localStorage.setItem(KEY,raw);rawRead=raw;state=next;return true;}
+ catch(e){toast("未儲存："+e.message,true);return false;}
+}
+function write(fn){const next=copy(state);fn(next);return persist(next);}
+const recordsFor=d=>state.records.filter(r=>r.date===d);
+const pendingFor=rs=>rs.filter(r=>!["confirmed","linked"].includes(status(r,state.records)));
+const effective=rs=>rs.filter(r=>r.status==="confirmed");
+const byTime=(a,b)=>String(a.time).localeCompare(String(b.time))||String(a.id).localeCompare(String(b.id));
+function recordText(r){const items=(C[r.category]?.fields||[]).filter(f=>r.values?.[f.k]!==undefined&&r.values[f.k]!=="").map(f=>f.label.replace(/（選填）|（若有量測）/g,"")+"："+r.values[f.k]);return [...items,...(r.note?[r.note]:[])].join("；")||"尚未填入內容";}
+const chip=r=>{const s=status(r,state.records);return '<span class="chip '+E(s)+'">'+E(statusName[s])+'</span>'};
+const input=(id,label,type,value,extra="")=>'<label class="field"><span>'+E(label)+'</span><input id="'+id+'" type="'+type+'" value="'+E(value)+'" '+extra+'></label>';
+const option=(value,label,active)=>'<option value="'+E(value)+'" '+(active===value?"selected":"")+'>'+E(label)+'</option>';
+const memberSelect=(id,value)=>'<label class="field"><span>長者</span><select id="'+id+'">'+option("all","全部長者",value)+members.map(m=>option(m.id,m.name+" · "+m.id,value)).join("")+'</select></label>';
+const head=(title,sub,d)=>'<div class="heading"><div><h1>'+E(title)+'</h1><p>'+E(sub)+'</p></div><span class="header-date">'+E(d.replace(/-/g,"/"))+'</span></div>';
+const count=(num,label,warn=false)=>'<div class="count'+(warn?' warn':'')+'"><strong>'+E(num)+'</strong><span>'+E(label)+'</span></div>';
+function fieldHTML(category,values,prefix){return '<div class="fields">'+C[category].fields.map(f=>f.options?'<div class="field choice-field"><span>'+E(f.label)+'</span><div class="choices" role="group" aria-label="'+E(f.label)+'">'+f.options.map(o=>'<button type="button" class="choice" data-choice="'+E(f.k)+'" data-v="'+E(o)+'" data-prefix="'+prefix+'" aria-pressed="'+String(values[f.k]===o)+'">'+E(o)+'</button>').join("")+'</div></div>':'<label class="field"><span>'+E(f.label)+'</span><input data-field="'+E(f.k)+'" data-prefix="'+prefix+'" type="number" min="0" '+(f.max!==undefined?'max="'+f.max+'" ':'')+'step="any" inputmode="decimal" placeholder="'+E(f.placeholder||"")+'" value="'+E(values[f.k]||"")+'"></label>').join("")+'</div>'}
+const draftKey=()=>selected+"|"+workDate+"|"+cat;
+function draft(){const k=draftKey();return workerDrafts[k]||(workerDrafts[k]={values:{},note:""});}
+function currentPlan(member,date){const rs=recordsFor(date).filter(r=>r.resident===member.id);return member.plan.map(k=>({k,found:rs.some(r=>r.category===k&&r.status!=="linked"),ok:rs.some(r=>r.category===k&&r.status==="confirmed")}));}
+function planHtml(m,d,interactive=false){return '<div class="progress-list">'+currentPlan(m,d).map(p=>'<span class="plan-chip '+(p.ok?"done":p.found?"":"todo")+'" '+(interactive?'role="button" tabindex="0" data-plan="'+p.k+'"':'')+'>'+E((p.ok?"✓ ":p.found?"… ":"")+C[p.k].label)+'</span>').join("")+'</div>'}
+function recent(rs,worker=false){return rs.length?rs.slice().sort(byTime).reverse().map(r=>'<div class="recent-row"><div class="event-time">'+E(r.time||"待補")+'</div><div class="event-detail"><b>'+E(C[r.category].full)+'</b><p>'+E(recordText(r))+'</p>'+(r.returnNote&&r.status==="returned"?'<p>退回原因：'+E(r.returnNote)+'</p>':'')+'</div><div>'+chip(r)+(worker&&["missing","returned"].includes(status(r,state.records))?'<br><button class="textbtn" data-worker-edit="'+E(r.id)+'">補登</button>':'')+'</div></div>').join(""):'<div class="empty">尚無紀錄</div>'}
+function renderWorker(){
+ const m=members.find(m=>m.id===selected),d=draft(),rs=recordsFor(workDate).filter(r=>r.resident===selected), editing=editingWorker&&state.records.find(r=>r.id===editingWorker);
+ view.innerHTML=head("快速照護紀錄","選長者、點項目、儲存。",workDate)+'<div class="worker-layout"><section class="card"><h2>選擇長者</h2><div class="persons">'+members.map(m=>'<button class="person" data-member="'+m.id+'" aria-pressed="'+String(selected===m.id)+'" '+(editing?'disabled':'')+'><span class="avatar">'+E(m.name[0])+'</span><span><b>'+E(m.name)+'</b><small>'+m.id+'</small></span></button>').join("")+'</div><div class="grid2" style="margin-top:12px">'+input("workDate","紀錄日期","date",workDate,'max="'+day()+'" '+(editing?"disabled":""))+input("workTime","實際時間","time",workTime)+'</div></section><section class="card"><h2>選擇要紀錄的項目</h2><div class="category-grid">'+Object.entries(C).map(([k,c])=>'<button class="category" data-cat="'+k+'" aria-pressed="'+String(cat===k)+'" '+(editing?'disabled':'')+'><span class="symbol" aria-hidden="true">'+E(c.symbol)+'</span>'+E(c.label)+'</button>').join("")+'</div></section><section class="card record-entry" id="entryCard"><div class="form-title"><h2>'+E(C[cat].full)+'</h2><span class="chip">'+E(m.name+" · "+m.id)+'</span></div>'+(editing?'<div class="notice">正在補登 '+E(editing.time)+' 的原始紀錄，不會另建一筆。</div>':'')+'<form id="entryForm"><div class="fieldgroup">'+fieldHTML(cat,d.values,"work")+'<label class="field"><span>備註（選填）</span><textarea id="workNote" rows="2" maxlength="500" placeholder="只補充必要情況">'+E(d.note)+'</textarea></label></div><p class="note" id="fieldHint">'+(clinical({category:cat})?"只登錄實際觀察或量測；不可自行推測。":"不確定的項目可留空，送出後標示待補。")+'</p><div class="savebar"><button type="submit" class="primary">'+(editing?"儲存補登":"儲存並送覆核")+'</button>'+(editing?'<button type="button" class="secondary" id="cancelWorkerEdit">取消</button>':'<button type="button" class="secondary" id="clearEntry">清空</button>')+'</div></form></section><section class="card work-history"><div class="keyline"><h2>當日紀錄進度</h2><span class="muted">'+E(rs.filter(r=>r.status!=="linked").length)+' 筆</span></div>'+planHtml(m,workDate,true)+'<p class="note">示範追蹤項目；尚未登錄不代表沒有照護。綠色為已核對，橘色為尚無紀錄。</p><h2 style="margin-top:17px">這位長者的紀錄</h2>'+recent(rs,true)+'</section></div>';
+}
+function changeWorkerContext(member,category,date){
+ if(editingWorker)return;
+ if(member)selected=member;if(category)cat=category;if(date!==undefined){workDate=date;workTime=date===day()?nowTime():"";}
+ renderWorker();
+ if(category&&window.matchMedia?.("(max-width: 759px)").matches)$("#entryCard")?.scrollIntoView({block:"start"});
+}
+function submitWorker(){
+ if(role!=="worker")return;
+ const visibleDate=$("#workDate")?.value, visibleTime=$("#workTime")?.value;
+ if(visibleDate!==workDate||!validTime(visibleTime)){toast("請先確認正確的照護日期與時間。",true);return;}
+ workTime=visibleTime;
+ const v=draft(), r={id:editingWorker||uid(),resident:selected,date:workDate,time:workTime,category:cat,values:copy(v.values),note:v.note.trim(),status:"pending",staff:"測試照服員",history:[],createdAt:new Date().toISOString()};
+ if(!validDate(r.date)||r.date>day()||!validTime(r.time)){toast("請先確認照護日期與實際時間。",true);return}
+ const hasInput=Object.values(r.values).some(x=>String(x).trim()!=="")||r.note;
+ if(!hasInput&&!confirm("此筆只有日期、時間與分類。仍保存為待補資料嗎？"))return;
+ if(editingWorker){const old=state.records.find(x=>x.id===editingWorker);if(!old||!["missing","returned"].includes(status(old,state.records))){toast("此筆已不是可補登狀態，請重新選擇。",true);editingWorker=null;renderWorker();return}
+  if(!write(next=>{const x=next.records.find(x=>x.id===editingWorker);x.history.push({at:new Date().toISOString(),by:"測試照服員",reason:"補登",before:snapshot(x)});Object.assign(x,{values:r.values,note:r.note,time:r.time,status:"pending",returnNote:"",distinctWith:[],duplicateOf:null,reviewedBy:null,reviewedAt:null})}))return;
+  toast("已儲存補登，送待覆核");
+ }else{r.original=snapshot(r);if(!write(next=>next.records.push(r)))return;const x=state.records.find(x=>x.id===r.id);toast(status(x,state.records)==="missing"?"已保留紀錄，標記待補資料":status(x,state.records)==="duplicate"?"已儲存；疑似重複，請行政人員核對":"已儲存，送待覆核");}
+ delete workerDrafts[draftKey()];editingWorker=null;workTime=workDate===day()?nowTime():"";renderWorker();
+}
+function startWorkerEdit(id){
+ if(role!=="worker")return;const r=state.records.find(x=>x.id===id);if(!r||!["missing","returned"].includes(status(r,state.records)))return;
+ selected=r.resident;cat=r.category;workDate=r.date;workTime=r.time;editingWorker=id;workerDrafts[draftKey()]={values:copy(r.values),note:r.note||""};renderWorker();$("#entryCard").scrollIntoView({block:"start"});
+}
+function summary(d,member=null){
+ const rs=recordsFor(d).filter(r=>!member||r.resident===member),lines=[d+"｜交班摘要（工作草稿）"];
+ const people=member?members.filter(m=>m.id===member):members;
+ people.forEach(m=>{const owned=rs.filter(r=>r.resident===m.id);const verified=owned.filter(r=>r.status==="confirmed").sort(byTime);const open=pendingFor(owned).sort(byTime);lines.push("",m.name+"（"+m.id+"）","已核對：");if(verified.length)verified.forEach(r=>lines.push("- "+r.time+" "+C[r.category].full+"｜"+recordText(r)));else lines.push("- 尚無已核對紀錄");lines.push("待處理：");if(open.length)open.forEach(r=>lines.push("- "+(r.time||"時間待確認")+" "+C[r.category].full+"｜"+statusName[status(r,state.records)]+"｜"+recordText(r)));else lines.push("- 無待核對紀錄");const none=currentPlan(m,d).filter(p=>!p.found);if(none.length)lines.push("示範計畫尚無紀錄："+none.map(p=>C[p.k].label).join("、")+"（不等於未照護）");});lines.push("","依原始資料規則彙整，需人工檢視；資料核對不等於護理或醫療審核。");return lines.join("\n");
+}
+function reviewEdit(r){
+ return '<div class="reviewbox review-edit"><h3>更正紀錄</h3>'+input("editTime","實際照護時間","time",editTime)+fieldHTML(r.category,editValues,"edit")+'<label class="field"><span>備註</span><textarea id="editNote" rows="2" maxlength="500">'+E(editNote)+'</textarea></label><label class="field" style="margin-top:10px"><span>更正原因（必填）</span><input id="editReason" value="'+E(editReason)+'" maxlength="200" placeholder="例如：照服員確認原始量測數據"></label><div class="review-actions" style="margin-top:10px"><button class="primary" data-edit-save="'+E(r.id)+'">儲存更正</button><button class="secondary" id="cancelEdit">取消</button></div></div>';
+}
+function sourceDetails(r){
+ const orig=r.original||snapshot(r);return '<details class="source"><summary>原始紀錄與處理歷程</summary><p>原始：'+E(orig.date+" "+orig.time+" "+recordText(orig))+'</p><p>登錄人員：'+E(r.staff)+'</p>'+r.history.map(h=>'<p>'+E(h.by+"｜"+h.reason+"｜"+(h.at||"").slice(0,16).replace("T"," "))+'<br>處理前：'+E(recordText(h.before||orig))+'</p>').join("")+(r.reviewedBy?'<p>覆核：'+E(r.reviewedBy)+'</p>':'')+'</details>';
+}
+function reviewCard(r){
+ const s=status(r,state.records),problem=issues(r),dups=candidates(r,state.records),possible=dups.filter(b=>!issues(b).length&&identical(r,b)&&b.status==="confirmed");
+ let alertText=s==="missing"?problem.join("；"):s==="returned"?"退回原因："+(r.returnNote||"請照服員補登"):s==="duplicate"?"相同長者、日期、時間與分類。請核對："+dups.map(b=>recordText(b)).join("／"):"";
+ let actions="";
+ if(s==="pending")actions='<button class="primary" data-confirm="'+E(r.id)+'">確認資料</button><button class="secondary" data-edit="'+E(r.id)+'">更正</button><button class="secondary" data-return="'+E(r.id)+'">退回補登</button>';
+ if(s==="missing"||s==="returned")actions='<button class="primary" data-edit="'+E(r.id)+'">更正／補資料</button>'+(s==="missing"?'<button class="secondary" data-return="'+E(r.id)+'">退回補登</button>':'');
+ if(s==="duplicate")actions='<button class="secondary" data-edit="'+E(r.id)+'">更正</button><button class="primary" data-distinct="'+E(r.id)+'">確認為不同事件</button>'+possible.map(b=>'<button class="secondary" data-link="'+E(r.id)+'" data-primary="'+E(b.id)+'">關聯同一筆已覆核紀錄</button>').join("")+'<button class="secondary" data-return="'+E(r.id)+'">退回補登</button>';
+ // If both same sources are pending, allow explicit confirmation of primary while leaving all other copies unresolved.
+ if(s==="duplicate"&&dups.some(b=>identical(r,b))&&!possible.length)actions+='<button class="secondary" data-primary-confirm="'+E(r.id)+'">先覆核此筆為主要來源</button>';
+ return '<article class="card review-card" data-record="'+E(r.id)+'"><div class="reviewhead"><div><h3>'+E(nameOf(r.resident)+" · "+r.resident+"　"+C[r.category].full)+'</h3><small>'+E(r.date+"　"+r.time+"　"+r.staff)+'</small></div>'+chip(r)+'</div><p class="recordline">'+E(recordText(r))+'</p>'+(alertText?'<div class="notice">'+E(alertText)+'</div>':'')+(clinical(r)?'<p class="note">僅核對登錄內容；專業照護確認須依機構規範。</p>':'')+sourceDetails(r)+(actions?'<div class="review-actions" style="margin-top:10px">'+actions+'</div>':'')+(editId===r.id?reviewEdit(r):'')+'</article>';
+}
+function renderAdmin(){
+ const rs=recordsFor(adminDate), open=pendingFor(rs),filtered=rs.filter(r=>(adminMember==="all"||adminMember===r.resident)&&(filter==="all"||(filter==="open"?!["confirmed","linked"].includes(status(r,state.records)):status(r,state.records)===filter))).sort((a,b)=>rank[status(a,state.records)]-rank[status(b,state.records)]||byTime(a,b));
+ view.innerHTML=head("紀錄覆核","先處理缺漏與疑似重複，再確認一般紀錄。",adminDate)+'<div class="countgrid">'+count(open.length,"待處理",true)+count(rs.filter(r=>["missing","returned"].includes(status(r,state.records))).length,"待補／退回",true)+count(rs.filter(r=>status(r,state.records)==="duplicate").length,"疑似重複",true)+count(effective(rs).length,"已覆核事件")+'</div><section class="card"><div class="filters">'+input("adminDate","日期","date",adminDate)+memberSelect("adminMember",adminMember)+'<label class="field"><span>顯示</span><select id="filter">'+[["open","待處理"],["pending","待覆核"],["missing","待補資料"],["duplicate","疑似重複"],["returned","退回補登"],["confirmed","已覆核"],["linked","重複來源"],["all","全部紀錄"]].map(([k,v])=>option(k,v,filter)).join("")+'</select></label></div></section><div id="reviewList">'+(filtered.length?filtered.map(reviewCard).join(""):'<section class="card empty">這個條件目前沒有紀錄。</section>')+'</div><section class="card"><div class="keyline"><h2>交班摘要</h2><span class="chip">規則整理 · 工作草稿</span></div><pre class="summarytext">'+E(summary(adminDate,adminMember==="all"?null:adminMember))+'</pre><button class="secondary" id="copySummary">複製交班摘要</button><p class="note">此版用規則分類與彙整模擬 AI 流程，未連接生成式 AI。摘要仍需人工檢視。</p></section>';
+}
+function markReview(r,reason){
+ r.history.push({at:new Date().toISOString(),by:"測試行政人員",reason,before:snapshot(r)});r.status="confirmed";r.reviewedBy="測試行政人員";r.reviewedAt=new Date().toISOString();r.returnNote="";
+}
+function approve(id,mode,primaryId){
+ if(role!=="admin")return;const r=state.records.find(r=>r.id===id);if(!r)return;let s=status(r,state.records);
+ if(issues(r).length||["returned","confirmed","linked"].includes(s)){toast("這筆需要補資料或已處理，不能直接覆核。",true);return;}
+ if(mode==="normal"&&s!=="pending"){toast("請先處理疑似重複。",true);return}
+ if(mode==="primary"&&(s!=="duplicate"||!candidates(r,state.records).some(b=>identical(r,b))))return;
+ if(mode==="distinct"&&s!=="duplicate")return;
+ if(mode==="link"){const primary=state.records.find(x=>x.id===primaryId);if(s!=="duplicate"||!primary||primary.status!=="confirmed"||!identical(r,primary)){toast("只可關聯完全一致的已覆核原始紀錄。",true);return;}}
+ const reason=mode==="normal"?"人工核對資料":prompt(mode==="distinct"?"請填寫兩筆確實不同的原因":mode==="link"?"請填寫確認重複來源的原因":"確認此筆為主要來源的原因",mode==="link"?"內容與時間皆相同，確認為同一事件":"");
+ if(!reason||!reason.trim())return;
+ if(!write(next=>{const x=next.records.find(r=>r.id===id);
+   if(mode==="link"){x.history.push({at:new Date().toISOString(),by:"測試行政人員",reason:"保留重複來源："+reason.trim(),before:snapshot(x)});x.status="linked";x.duplicateOf=primaryId;x.reviewedBy="測試行政人員";x.reviewedAt=new Date().toISOString();}
+   else{if(mode==="distinct"){const ids=candidates(x,next.records).map(b=>b.id);x.distinctWith=[...(x.distinctWith||[]),...ids];}markReview(x,reason.trim());}
+ }))return;
+ editId=null;toast(mode==="link"?"已保留來源，統計只算主要紀錄":"已完成資料覆核");renderAdmin();
+}
+function returnRecord(id){if(role!=="admin")return;const r=state.records.find(r=>r.id===id);if(!r||["confirmed","linked"].includes(r.status))return;const msg=prompt("請輸入要照服員補登的原因","");if(!msg?.trim())return;if(write(next=>{const x=next.records.find(r=>r.id===id);x.history.push({at:new Date().toISOString(),by:"測試行政人員",reason:"退回："+msg.trim(),before:snapshot(x)});x.status="returned";x.returnNote=msg.trim();})){toast("已退回照服員補登");renderAdmin()}}
+function startEdit(id){if(role!=="admin")return;const r=state.records.find(r=>r.id===id);if(!r||["confirmed","linked"].includes(r.status))return;editId=id;editValues=copy(r.values);editNote=r.note||"";editReason="";editTime=r.time;renderAdmin();document.querySelector(".review-edit")?.scrollIntoView({block:"center"});}
+function saveEdit(id){if(role!=="admin"||id!==editId)return;const r=state.records.find(r=>r.id===id);if(!r||["confirmed","linked"].includes(r.status))return;if(!validTime(editTime)){toast("請確認實際時間。",true);return}if(!editReason.trim()){toast("請填寫更正原因。",true);return}if(!write(next=>{const x=next.records.find(r=>r.id===id);x.history.push({at:new Date().toISOString(),by:"測試行政人員",reason:editReason.trim(),before:snapshot(x)});Object.assign(x,{values:copy(editValues),note:editNote.trim(),time:editTime,status:"pending",returnNote:"",distinctWith:[],duplicateOf:null});}))return;editId=null;toast("已保留原始資料並儲存更正，請覆核");renderAdmin();}
+function renderDirector(){
+ const rs=recordsFor(directorDate),selected=members.find(m=>m.id===directorMember),memberRecords=rs.filter(r=>r.resident===selected.id),open=pendingFor(rs),recorded=new Set(rs.filter(r=>status(r,state.records)!=="linked").map(r=>r.resident)).size;
+ view.innerHTML=head("機構照護總覽","掌握各長者的紀錄與待處理事項。",directorDate)+'<section class="card">'+input("directorDate","查詢日期","date",directorDate)+'</section><div class="countgrid">'+count(members.length,"示範長者")+count(recorded,"當日有紀錄")+count(effective(rs).length,"已覆核事件")+count(open.length,"待處理紀錄",true)+'</div><section class="card"><h2>所有長者</h2><div class="resident-overview">'+members.map(m=>{const mr=rs.filter(r=>r.resident===m.id);const outstanding=pendingFor(mr).length;return '<button data-director-member="'+m.id+'" aria-pressed="'+String(m.id===directorMember)+'"><b>'+E(m.name)+'</b><small>'+m.id+'</small><strong>'+E(effective(mr).length)+' 筆已覆核</strong><small>'+E(outstanding)+' 筆待處理</small></button>'}).join("")+'</div><p class="note">未登錄不等於缺席或未完成照護；只呈現系統內紀錄。</p></section><section class="card"><div class="keyline"><h2>'+E(selected.name+" · "+selected.id)+'</h2><span class="muted">個別照護歷程</span></div>'+planHtml(selected,directorDate)+'<p class="note">綠色為已核對，橘色為尚無紀錄，灰色為有待處理紀錄。</p><h2 style="margin-top:15px">當日紀錄</h2>'+recent(memberRecords)+'</section><section class="card"><h2>個別交班摘要</h2><pre id="directorSummary" class="summarytext">'+E(summary(directorDate,directorMember))+'</pre><button class="secondary" id="copyDirector">複製摘要</button></section>';
+}
+function render(){document.querySelectorAll("[data-role]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.role===role)));if(role==="worker")renderWorker();else if(role==="admin")renderAdmin();else renderDirector();}
+async function copyText(text){try{await navigator.clipboard.writeText(text);toast("已複製摘要")}catch(e){const el=document.createElement("textarea");el.value=text;el.style.cssText="position:fixed;opacity:0;left:0;top:0";document.body.appendChild(el);el.select();const ok=document.execCommand("copy");el.remove();toast(ok?"已複製摘要":"無法使用剪貼簿，請選取摘要文字複製。",!ok);}}
+document.addEventListener("input",e=>{const t=e.target;
+ if(t.matches("[data-field]")){if(t.dataset.prefix==="work")draft().values[t.dataset.field]=t.value;else if(editValues)editValues[t.dataset.field]=t.value}
+ if(t.id==="workNote")draft().note=t.value;if(t.id==="workTime")workTime=t.value;
+ if(t.id==="editNote")editNote=t.value;if(t.id==="editReason")editReason=t.value;if(t.id==="editTime")editTime=t.value;
+});
+document.addEventListener("change",e=>{const t=e.target;if(t.id==="workDate"&&validDate(t.value)&&t.value<=day())changeWorkerContext(null,null,t.value);if(t.id==="adminDate"&&validDate(t.value)){adminDate=t.value;editId=null;renderAdmin()}if(t.id==="adminMember"){adminMember=t.value;editId=null;renderAdmin()}if(t.id==="filter"){filter=t.value;editId=null;renderAdmin()}if(t.id==="directorDate"&&validDate(t.value)){directorDate=t.value;renderDirector()}});
+document.addEventListener("submit",e=>{if(e.target.id==="entryForm"){e.preventDefault();submitWorker()}});
+document.addEventListener("keydown",e=>{if(e.target.matches("[data-plan]")&&["Enter"," "].includes(e.key)){e.preventDefault();changeWorkerContext(null,e.target.dataset.plan)}});
+document.addEventListener("click",e=>{const b=e.target.closest("button,[data-plan]");if(!b)return;
+ const d=b.dataset;
+ if(d.role){if(role===d.role)return;role=d.role;editId=null;render();window.scrollTo({top:0});return;}
+ if(b.id==="resetDemo"){if(confirm("只重置此精簡測試版的模擬紀錄？原有展示版不受影響。")){if(persist(seed())){workerDrafts={};editingWorker=null;editId=null;selected="L01";cat="attendance";workDate=adminDate=directorDate=day();workTime=nowTime();filter="open";adminMember="all";directorMember="L01";toast("精簡測試資料已重置");render()}}return;}
+ if(d.member){changeWorkerContext(d.member,null);return;}
+ if(d.cat||d.plan){changeWorkerContext(null,d.cat||d.plan);return;}
+ if(d.choice){const obj=d.prefix==="work"?draft().values:editValues;if(!obj)return;if(obj[d.choice]===d.v)delete obj[d.choice];else obj[d.choice]=d.v;const group=b.closest(".choices");group.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",String(obj[d.choice]===x.dataset.v)));return;}
+ if(b.id==="clearEntry"){if(confirm("清空本次尚未儲存的輸入？")){delete workerDrafts[draftKey()];renderWorker()}return;}
+ if(d.workerEdit){startWorkerEdit(d.workerEdit);return;}
+ if(b.id==="cancelWorkerEdit"){delete workerDrafts[draftKey()];editingWorker=null;renderWorker();return;}
+ if(d.confirm){approve(d.confirm,"normal");return;}
+ if(d.primaryConfirm){approve(d.primaryConfirm,"primary");return;}
+ if(d.distinct){approve(d.distinct,"distinct");return;}
+ if(d.link){approve(d.link,"link",d.primary);return;}
+ if(d.return){returnRecord(d.return);return;}
+ if(d.edit){startEdit(d.edit);return;}
+ if(d.editSave){saveEdit(d.editSave);return;}
+ if(b.id==="cancelEdit"){editId=null;renderAdmin();return;}
+ if(b.id==="copySummary"){copyText(summary(adminDate,adminMember==="all"?null:adminMember));return;}
+ if(d.directorMember){directorMember=d.directorMember;renderDirector();return;}
+ if(b.id==="copyDirector"){copyText(summary(directorDate,directorMember));return;}
+});
+if(storageMessage){$("#storageError").hidden=false;$("#storageError").textContent=storageMessage}
+window.addEventListener("storage",e=>{if(e.key===KEY){$("#storageError").hidden=false;$("#storageError").textContent="另一分頁更新了測試資料，請重新整理後再操作。";}});
+render();
+</script>
+</body>
+</html>
